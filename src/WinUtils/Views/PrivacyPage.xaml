@@ -6,64 +6,107 @@
     xmlns:controls="clr-namespace:WinUtils.Controls">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" controls:WheelScroll.Proportional="True">
-        <StackPanel Margin="32,20,32,32" MaxWidth="920" HorizontalAlignment="Left">
+        <StackPanel Margin="32,20,32,32">
 
-            <TextBlock Style="{StaticResource TitleText}" Text="Privacy" />
-            <TextBlock
-                Margin="0,4,0,20"
-                Style="{StaticResource CaptionText}"
-                FontSize="14"
-                Text="Stop Windows sending diagnostics, activity and search queries out to Microsoft." />
-
-            <controls:ToolCard
-                x:Name="TelemetryCard"
-                Icon="Shield24"
-                Title="Telemetry &amp; privacy"
-                Status="Not scanned">
-                <controls:RemediationSection
-                    x:Name="TelemetrySection"
-                    Description="Checks diagnostics data, advertising ID, activity history, location, suggestions, typing data, Cortana, Recall &amp; AI analysis, cloud sync, online speech, Find My Device, update sharing and the telemetry services, then turns off whatever is still reporting."
-                    ApplyLabel="Disable all"
-                    CompliantTitle="Telemetry is already off"
-                    PendingMessage="Review the list below, then click Disable all." />
-            </controls:ToolCard>
-
-            <controls:ToolCard
-                x:Name="SearchCard"
-                Icon="Search24"
-                Title="Web results in Search"
-                Status="—">
-                <StackPanel>
+            <Grid Margin="0,0,0,20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,24,0">
+                    <TextBlock Style="{StaticResource TitleText}" Text="Privacy" />
                     <TextBlock
+                        Margin="0,4,0,0"
                         Style="{StaticResource CaptionText}"
-                        FontSize="13"
-                        Margin="0,0,0,14"
-                        Text="Turn the web side of Windows Search on or off. When off, Search stops sending queries to Bing and stops loading search highlights — local app and file search keeps working." />
+                        FontSize="14"
+                        Text="Stop Windows sending diagnostics, activity and search queries out to Microsoft." />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ui:ProgressRing
+                        x:Name="ScanRing"
+                        Width="22"
+                        Height="22"
+                        Margin="0,0,12,0"
+                        IsIndeterminate="True"
+                        Visibility="Collapsed" />
+                    <ui:Button
+                        x:Name="ScanButton"
+                        Appearance="Primary"
+                        Icon="{ui:SymbolIcon Search24}"
+                        Content="Scan"
+                        Click="OnScanClick" />
+                </StackPanel>
+            </Grid>
 
-                    <Grid Margin="0,0,0,14">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <StackPanel>
+                    <Grid>
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource BodyStrongText}" Text="Send searches to Bing" />
-                            <TextBlock x:Name="StateText" Margin="0,2,0,0" Style="{StaticResource CaptionText}" Text="—" />
+                        <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="Shield24" />
+                        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource ToolTitle}" Text="Telemetry &amp; privacy" />
+                                <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                    <ui:SymbolIcon.ToolTip>
+                                        <ToolTip Placement="Mouse">
+                                            <TextBlock
+                                                Style="{StaticResource InfoTipText}"
+                                                Text="Checks diagnostics data, advertising ID, activity history, location, suggestions, typing data, Cortana, Recall &amp; AI analysis, cloud sync, online speech, Find My Device, update sharing and the telemetry services, then turns off whatever is still reporting." />
+                                        </ToolTip>
+                                    </ui:SymbolIcon.ToolTip>
+                                </ui:SymbolIcon>
+                            </StackPanel>
+                            <TextBlock x:Name="TelemetryStatusText" Style="{StaticResource ToolStatus}" Text="Not scanned" />
                         </StackPanel>
-                        <ui:ToggleSwitch
-                            x:Name="WebToggle"
-                            Grid.Column="1"
+                        <ui:Button
+                            x:Name="TelemetryApplyButton"
+                            Grid.Column="2"
                             VerticalAlignment="Center"
-                            Click="OnToggle" />
+                            Appearance="Primary"
+                            Icon="{ui:SymbolIcon ShieldCheckmark24}"
+                            Content="Disable all"
+                            Click="OnTelemetryApplyClick" />
                     </Grid>
-
-                    <ui:InfoBar
-                        Severity="Informational"
-                        IsClosable="False"
-                        IsOpen="True"
-                        Title="About the msedgewebview2 processes"
-                        Message="Turning this off stops Search's web/Bing activity, but it will not remove the WebView2 processes SearchHost runs — on Windows 11 the search box UI itself is web-rendered, so a few idle WebView2 hosts remain as long as Search works at all. Removing those entirely would break Start-menu and taskbar search." />
+                    <Border x:Name="TelemetryResults" Style="{StaticResource ToolResults}">
+                        <ItemsControl x:Name="TelemetryList" ItemTemplate="{StaticResource FindingRow}" />
+                    </Border>
                 </StackPanel>
-            </controls:ToolCard>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="Search24" />
+                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolTitle}" Text="Web results in Search" />
+                            <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                <ui:SymbolIcon.ToolTip>
+                                    <ToolTip Placement="Mouse">
+                                        <TextBlock
+                                            Style="{StaticResource InfoTipText}"
+                                            Text="Turns the web side of Windows Search on or off. When off, Search stops sending queries to Bing and stops loading search highlights — local app and file search keeps working. It will not remove the WebView2 processes SearchHost runs: on Windows 11 the search box itself is web-rendered, so a few idle WebView2 hosts remain as long as Search works at all." />
+                                    </ToolTip>
+                                </ui:SymbolIcon.ToolTip>
+                            </ui:SymbolIcon>
+                        </StackPanel>
+                        <TextBlock x:Name="SearchStatusText" Style="{StaticResource ToolStatus}" Text="—" />
+                    </StackPanel>
+                    <ui:ToggleSwitch
+                        x:Name="WebToggle"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Click="OnToggle" />
+                </Grid>
+            </Border>
 
         </StackPanel>
     </ScrollViewer>

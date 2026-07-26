@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using WinUtils.Controls;
 using WinUtils.Services;
 
 namespace WinUtils.Views;
@@ -6,108 +7,54 @@ namespace WinUtils.Views;
 public partial class PersonalizationPage : UserControl
 {
     private readonly StartMenuTweaker _startMenu = new();
+    private int? _startMenuPending;
 
     public PersonalizationPage()
     {
         InitializeComponent();
 
-        StartMenuSection.ScanFunc = () => _startMenu.Scan();
-        StartMenuSection.ApplyAction = () => _startMenu.Apply();
-        StartMenuSection.StatusChanged += (_, status) => StartMenuCard.Status = status;
-
         RefreshDarkMode();
+        RefreshTransparency();
         RefreshWindowBorders();
         RefreshWindowShadows();
         RefreshAnimations();
+        _ = ScanStartMenuAsync();
     }
 
-    private async void OnAnimationsToggle(object sender, System.Windows.RoutedEventArgs _)
+    private async Task ScanStartMenuAsync()
     {
-        bool enabled = AnimationsToggle.IsChecked == true;
-        AnimationsToggle.IsEnabled = false;
-        AnimationsError.IsOpen = false;
+        StartMenuApplyButton.IsEnabled = false;
+        _startMenuPending = await ToolRow.ScanAsync(
+            () => _startMenu.Scan(), StartMenuStatusText, StartMenuList, StartMenuResults,
+            "Already configured — More pins layout, Recommended hidden", "apply");
+        if (_startMenuPending > 0)
+            StartMenuStatusText.Text += " · applying restarts Explorer";
+        StartMenuApplyButton.IsEnabled = _startMenuPending > 0;
+    }
+
+    private async void OnStartMenuApplyClick(object sender, System.Windows.RoutedEventArgs _)
+    {
+        StartMenuApplyButton.IsEnabled = false;
+        StartMenuStatusText.Text = "Applying — Explorer will restart";
 
         try
         {
-            await Task.Run(() => AnimationManager.SetEnabled(enabled));
+            await Task.Run(() => _startMenu.Apply());
         }
         catch (Exception e)
         {
-            AnimationsError.Message = e.Message;
-            AnimationsError.IsOpen = true;
+            StartMenuStatusText.Text = $"Failed — {e.Message}";
+            StartMenuApplyButton.IsEnabled = true;
+            return;
         }
 
-        RefreshAnimations();
-    }
-
-    private void RefreshAnimations()
-    {
-        try
-        {
-            bool enabled = AnimationManager.IsEnabled();
-            AnimationsToggle.IsChecked = enabled;
-            AnimationsToggle.IsEnabled = true;
-            AnimationsStateText.Text = enabled
-                ? "On — windows and menus animate."
-                : "Off — windows and menus snap instantly.";
-            AnimationsCard.Status = enabled ? "Animations on" : "Animations off";
-        }
-        catch (Exception e)
-        {
-            AnimationsToggle.IsEnabled = false;
-            AnimationsStateText.Text = "Unable to read the current setting.";
-            AnimationsCard.Status = "State unavailable";
-            AnimationsError.Message = e.Message;
-            AnimationsError.IsOpen = true;
-        }
-    }
-
-    private async void OnWindowShadowsToggle(object sender, System.Windows.RoutedEventArgs _)
-    {
-        bool enabled = WindowShadowsToggle.IsChecked == true;
-        WindowShadowsToggle.IsEnabled = false;
-        WindowShadowsError.IsOpen = false;
-
-        try
-        {
-            await Task.Run(() => WindowShadowManager.SetEnabled(enabled));
-        }
-        catch (Exception e)
-        {
-            WindowShadowsError.Message = e.Message;
-            WindowShadowsError.IsOpen = true;
-        }
-
-        RefreshWindowShadows();
-    }
-
-    private void RefreshWindowShadows()
-    {
-        try
-        {
-            bool enabled = WindowShadowManager.IsEnabled();
-            WindowShadowsToggle.IsChecked = enabled;
-            WindowShadowsToggle.IsEnabled = true;
-            WindowShadowsStateText.Text = enabled
-                ? "On — windows cast a drop shadow, visible as a dark edge."
-                : "Off — no shadows, so nothing outlines the window edges.";
-            WindowShadowsCard.Status = enabled ? "Shadows on" : "Shadows off";
-        }
-        catch (Exception e)
-        {
-            WindowShadowsToggle.IsEnabled = false;
-            WindowShadowsStateText.Text = "Unable to read the current setting.";
-            WindowShadowsCard.Status = "State unavailable";
-            WindowShadowsError.Message = e.Message;
-            WindowShadowsError.IsOpen = true;
-        }
+        await ScanStartMenuAsync();
     }
 
     private async void OnDarkModeToggle(object sender, System.Windows.RoutedEventArgs _)
     {
         bool enabled = DarkModeToggle.IsChecked == true;
         DarkModeToggle.IsEnabled = false;
-        DarkModeError.IsOpen = false;
 
         try
         {
@@ -115,8 +62,7 @@ public partial class PersonalizationPage : UserControl
         }
         catch (Exception e)
         {
-            DarkModeError.Message = e.Message;
-            DarkModeError.IsOpen = true;
+            DarkModeStatusText.Text = $"Failed — {e.Message}";
         }
 
         RefreshDarkMode();
@@ -129,30 +75,51 @@ public partial class PersonalizationPage : UserControl
             ColorModeState s = ColorModeManager.GetState();
             DarkModeToggle.IsChecked = s.Dark;
             DarkModeToggle.IsEnabled = true;
-
-            if (s.Mixed)
-            {
-                DarkModeStateText.Text = "Custom — Windows and applications use different modes.";
-                DarkModeCard.Status = "Custom mode";
-            }
-            else if (s.Dark)
-            {
-                DarkModeStateText.Text = "On — Windows and supported applications use dark mode.";
-                DarkModeCard.Status = "Dark mode";
-            }
-            else
-            {
-                DarkModeStateText.Text = "Off — Windows and supported applications use light mode.";
-                DarkModeCard.Status = "Light mode";
-            }
+            DarkModeStatusText.Text = s.Mixed
+                ? "Custom — Windows and applications use different modes"
+                : s.Dark
+                    ? "On — Windows and supported applications use dark mode"
+                    : "Off — Windows and supported applications use light mode";
         }
         catch (Exception e)
         {
             DarkModeToggle.IsEnabled = false;
-            DarkModeStateText.Text = "Unable to read the current color mode.";
-            DarkModeCard.Status = "State unavailable";
-            DarkModeError.Message = e.Message;
-            DarkModeError.IsOpen = true;
+            DarkModeStatusText.Text = $"Failed — {e.Message}";
+        }
+    }
+
+    private async void OnTransparencyToggle(object sender, System.Windows.RoutedEventArgs _)
+    {
+        bool enabled = TransparencyToggle.IsChecked == true;
+        TransparencyToggle.IsEnabled = false;
+
+        try
+        {
+            await Task.Run(() => TransparencyManager.SetEnabled(enabled));
+        }
+        catch (Exception e)
+        {
+            TransparencyStatusText.Text = $"Failed — {e.Message}";
+        }
+
+        RefreshTransparency();
+    }
+
+    private void RefreshTransparency()
+    {
+        try
+        {
+            bool enabled = TransparencyManager.IsEnabled();
+            TransparencyToggle.IsChecked = enabled;
+            TransparencyToggle.IsEnabled = true;
+            TransparencyStatusText.Text = enabled
+                ? "On — translucent surfaces use the frosted glass look"
+                : "Off — surfaces are drawn with solid colors";
+        }
+        catch (Exception e)
+        {
+            TransparencyToggle.IsEnabled = false;
+            TransparencyStatusText.Text = $"Failed — {e.Message}";
         }
     }
 
@@ -160,7 +127,6 @@ public partial class PersonalizationPage : UserControl
     {
         bool enabled = WindowBordersToggle.IsChecked == true;
         WindowBordersToggle.IsEnabled = false;
-        WindowBordersError.IsOpen = false;
 
         try
         {
@@ -168,8 +134,10 @@ public partial class PersonalizationPage : UserControl
         }
         catch (Exception e)
         {
-            WindowBordersError.Message = e.Message;
-            WindowBordersError.IsOpen = true;
+            WindowBordersStatusText.Text = $"Failed — {e.Message}";
+            WindowBordersToggle.IsChecked = WindowBorderManager.GetState().Enabled;
+            WindowBordersToggle.IsEnabled = true;
+            return;
         }
 
         RefreshWindowBorders();
@@ -183,40 +151,90 @@ public partial class PersonalizationPage : UserControl
             WindowBordersToggle.IsChecked = s.Enabled;
             WindowBordersToggle.IsEnabled = s.Supported && (s.HelperAvailable || s.Enabled);
 
-            if (!s.Supported)
-            {
-                WindowBordersStateText.Text = "Unavailable — requires Windows 11.";
-                WindowBordersCard.Status = "Windows 11 required";
-            }
-            else if (s.Enabled && s.Running)
-            {
-                WindowBordersStateText.Text = "On — helper running and registered for sign-in.";
-                WindowBordersCard.Status = "Borders removed";
-            }
-            else if (s.Enabled)
-            {
-                WindowBordersStateText.Text = "On — helper will start at the next sign-in.";
-                WindowBordersCard.Status = "Starts at sign-in";
-            }
-            else if (!s.HelperAvailable)
-            {
-                WindowBordersStateText.Text =
-                    $"Unavailable — {WindowBorderProtocol.Protocol.HelperFileName} is missing.";
-                WindowBordersCard.Status = "Helper missing";
-            }
-            else
-            {
-                WindowBordersStateText.Text = "Off — Windows draws the default borders.";
-                WindowBordersCard.Status = "Windows default";
-            }
+            WindowBordersStatusText.Text = !s.Supported
+                ? "Unavailable — requires Windows 11"
+                : s.Enabled && s.Running
+                    ? "On — helper running and registered for sign-in"
+                    : s.Enabled
+                        ? "On — helper will start at the next sign-in"
+                        : !s.HelperAvailable
+                            ? $"Unavailable — {WindowBorderProtocol.Protocol.HelperFileName} is missing"
+                            : "Off — Windows draws the default borders";
         }
         catch (Exception e)
         {
             WindowBordersToggle.IsEnabled = false;
-            WindowBordersStateText.Text = "Unable to read the current state.";
-            WindowBordersCard.Status = "State unavailable";
-            WindowBordersError.Message = e.Message;
-            WindowBordersError.IsOpen = true;
+            WindowBordersStatusText.Text = $"Failed — {e.Message}";
+        }
+    }
+
+    private async void OnWindowShadowsToggle(object sender, System.Windows.RoutedEventArgs _)
+    {
+        bool enabled = WindowShadowsToggle.IsChecked == true;
+        WindowShadowsToggle.IsEnabled = false;
+
+        try
+        {
+            await Task.Run(() => WindowShadowManager.SetEnabled(enabled));
+        }
+        catch (Exception e)
+        {
+            WindowShadowsStatusText.Text = $"Failed — {e.Message}";
+        }
+
+        RefreshWindowShadows();
+    }
+
+    private void RefreshWindowShadows()
+    {
+        try
+        {
+            bool enabled = WindowShadowManager.IsEnabled();
+            WindowShadowsToggle.IsChecked = enabled;
+            WindowShadowsToggle.IsEnabled = true;
+            WindowShadowsStatusText.Text = enabled
+                ? "On — windows cast a drop shadow"
+                : "Off — no shadows outline the window edges";
+        }
+        catch (Exception e)
+        {
+            WindowShadowsToggle.IsEnabled = false;
+            WindowShadowsStatusText.Text = $"Failed — {e.Message}";
+        }
+    }
+
+    private async void OnAnimationsToggle(object sender, System.Windows.RoutedEventArgs _)
+    {
+        bool enabled = AnimationsToggle.IsChecked == true;
+        AnimationsToggle.IsEnabled = false;
+
+        try
+        {
+            await Task.Run(() => AnimationManager.SetEnabled(enabled));
+        }
+        catch (Exception e)
+        {
+            AnimationsStatusText.Text = $"Failed — {e.Message}";
+        }
+
+        RefreshAnimations();
+    }
+
+    private void RefreshAnimations()
+    {
+        try
+        {
+            bool enabled = AnimationManager.IsEnabled();
+            AnimationsToggle.IsChecked = enabled;
+            AnimationsToggle.IsEnabled = true;
+            AnimationsStatusText.Text = enabled
+                ? "On — windows and menus animate"
+                : "Off — windows and menus snap instantly";
+        }
+        catch (Exception e)
+        {
+            AnimationsToggle.IsEnabled = false;
+            AnimationsStatusText.Text = $"Failed — {e.Message}";
         }
     }
 }

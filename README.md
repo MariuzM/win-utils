@@ -25,19 +25,23 @@ Prebuilt binaries are in [`dist/`](dist), one folder per app and architecture �
 
 ![WinUtils Debloat screen](assets/screen.png)
 
-Six pages, each a list of toggles that report what they changed:
+Seven pages, each a list of tools that report what they changed:
 
 - **System** — passwordless sign-in (auto-login)
 - **Debloat** — remove OneDrive, Copilot, Edge leftovers
 - **Privacy** — telemetry, Bing web search in Start
 - **Performance** — disable background services this machine doesn't need
 - **Apps** — app inventory, browser management, Claude Code installer
-- **Personalization** — dark mode, Start menu, window borders and shell tweaks
+- **Registry** — conservative orphaned launch-record cleanup with automatic backups and restore
+- **Personalization** — dark mode, transparency effects, Start menu, window borders and shell tweaks
 
-The window-border toggle starts `WinBorder.exe` in the current desktop session and registers it for
-future sign-ins. The helper has no tray icon and does not poll: it blocks in the Windows message
-loop until a window is shown or activation changes, and keeps borders removed from both active and
-inactive windows. Turning the toggle off stops the helper and restores the default DWM border color.
+The window-border toggle starts `WinBorder.exe` in the current desktop session and registers a
+scheduled task that starts it elevated at every sign-in — elevated because a non-elevated helper is
+blocked (UIPI) from removing borders on windows of elevated apps. The helper has no tray icon and
+does not poll: it blocks in the Windows message loop until a window is shown or activation changes,
+and keeps borders removed from both active and inactive windows. Turning the toggle off stops the
+helper and restores the default DWM border color. The outlines around the Start menu and taskbar
+are drawn by the shell's own XAML content, not by DWM, so they are out of reach for this mechanism.
 
 ### Auto-login
 

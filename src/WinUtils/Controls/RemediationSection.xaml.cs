@@ -34,6 +34,7 @@ public partial class RemediationSection : UserControl
 
     /// <summary>Raised after every scan so a host can mirror the outcome into its ToolCard status line.</summary>
     public event EventHandler<string>? StatusChanged;
+    public event EventHandler? BusyChanged;
 
     private static DependencyProperty Register(string name, string fallback = "") =>
         DependencyProperty.Register(name, typeof(string), typeof(RemediationSection), new PropertyMetadata(fallback));
@@ -48,6 +49,14 @@ public partial class RemediationSection : UserControl
     public static readonly DependencyProperty AppliedMessageProperty = Register(nameof(AppliedMessage), "All changes applied and re-verified — nothing left to fix.");
     public static readonly DependencyProperty PendingMessageProperty = Register(nameof(PendingMessage), "Review the list below, then apply.");
     public static readonly DependencyProperty RemainingMessageProperty = Register(nameof(RemainingMessage), "Re-scan after a reboot if anything remains — some changes only finish on restart.");
+    public static readonly DependencyProperty ShowDescriptionProperty = DependencyProperty.Register(
+        nameof(ShowDescription), typeof(bool), typeof(RemediationSection), new PropertyMetadata(true));
+    public static readonly DependencyProperty ShowScanButtonProperty = DependencyProperty.Register(
+        nameof(ShowScanButton), typeof(bool), typeof(RemediationSection), new PropertyMetadata(true));
+    public static readonly DependencyProperty ShowActionBarProperty = DependencyProperty.Register(
+        nameof(ShowActionBar), typeof(bool), typeof(RemediationSection), new PropertyMetadata(true));
+    public static readonly DependencyProperty ShowResultsProperty = DependencyProperty.Register(
+        nameof(ShowResults), typeof(bool), typeof(RemediationSection), new PropertyMetadata(true));
 
     public string Description { get => (string)GetValue(DescriptionProperty); set => SetValue(DescriptionProperty, value); }
     public string WarningTitle { get => (string)GetValue(WarningTitleProperty); set => SetValue(WarningTitleProperty, value); }
@@ -59,6 +68,13 @@ public partial class RemediationSection : UserControl
     public string AppliedMessage { get => (string)GetValue(AppliedMessageProperty); set => SetValue(AppliedMessageProperty, value); }
     public string PendingMessage { get => (string)GetValue(PendingMessageProperty); set => SetValue(PendingMessageProperty, value); }
     public string RemainingMessage { get => (string)GetValue(RemainingMessageProperty); set => SetValue(RemainingMessageProperty, value); }
+    public bool ShowDescription { get => (bool)GetValue(ShowDescriptionProperty); set => SetValue(ShowDescriptionProperty, value); }
+    public bool ShowScanButton { get => (bool)GetValue(ShowScanButtonProperty); set => SetValue(ShowScanButtonProperty, value); }
+    public bool ShowActionBar { get => (bool)GetValue(ShowActionBarProperty); set => SetValue(ShowActionBarProperty, value); }
+    public bool ShowResults { get => (bool)GetValue(ShowResultsProperty); set => SetValue(ShowResultsProperty, value); }
+    public bool IsBusy { get; private set; }
+    public bool CanApply { get; private set; }
+    public bool HasErrors { get; private set; }
 
     protected override void OnInitialized(EventArgs e)
     {
@@ -68,7 +84,9 @@ public partial class RemediationSection : UserControl
 
     private async void OnScanClick(object sender, RoutedEventArgs e) => await RunScanAsync(false);
 
-    private async void OnApplyClick(object sender, RoutedEventArgs e)
+    private async void OnApplyClick(object sender, RoutedEventArgs e) => await ApplyAsync();
+
+    public async Task ApplyAsync()
     {
         if (ApplyAction is null)
             return;
@@ -90,6 +108,7 @@ public partial class RemediationSection : UserControl
             return;
 
         SetBusy(true);
+        HasErrors = false;
 
         List<RemediationCheck> results;
         try
@@ -98,6 +117,7 @@ public partial class RemediationSection : UserControl
         }
         catch (Exception ex)
         {
+            HasErrors = true;
             // A failed scan used to bubble to the app-wide crash handler and kill the window.
             SetSummary(InfoBarSeverity.Error, "Scan failed", ex.Message);
             SetBusy(false);
@@ -110,6 +130,7 @@ public partial class RemediationSection : UserControl
 
         var need = results.Count(r => r.State == CheckState.NeedsChange);
         var errors = results.Count(r => r.State == CheckState.Error);
+        HasErrors = errors > 0;
 
         if (need == 0 && errors == 0)
         {
@@ -128,12 +149,14 @@ public partial class RemediationSection : UserControl
             StatusChanged?.Invoke(this, errors > 0 ? $"{errors} error(s)" : $"{need} change(s) available");
         }
 
-        ApplyButton.IsEnabled = need > 0;
+        SetCanApply(need > 0);
         SetBusy(false);
     }
 
     private void SetSummary(InfoBarSeverity severity, string title, string message)
     {
+        if (!ShowActionBar)
+            SummaryBar.Margin = new Thickness(0, 14, 0, 14);
         SummaryBar.Severity = severity;
         SummaryBar.Title = title;
         SummaryBar.Message = message;
@@ -142,9 +165,17 @@ public partial class RemediationSection : UserControl
 
     private void SetBusy(bool busy)
     {
+        IsBusy = busy;
         BusyRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         ScanButton.IsEnabled = !busy;
         if (busy)
-            ApplyButton.IsEnabled = false;
+            SetCanApply(false);
+        BusyChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SetCanApply(bool canApply)
+    {
+        CanApply = canApply;
+        ApplyButton.IsEnabled = canApply;
     }
 }

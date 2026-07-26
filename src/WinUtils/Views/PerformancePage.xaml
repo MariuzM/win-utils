@@ -6,142 +6,159 @@
     xmlns:controls="clr-namespace:WinUtils.Controls">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" controls:WheelScroll.Proportional="True">
-        <StackPanel Margin="32,20,32,32" MaxWidth="920" HorizontalAlignment="Left">
+        <StackPanel Margin="32,20,32,32">
 
-            <TextBlock Style="{StaticResource TitleText}" Text="Performance" />
-            <TextBlock
-                Margin="0,4,0,20"
-                Style="{StaticResource CaptionText}"
-                FontSize="14"
-                Text="Free up background resources this machine doesn't need." />
-
-            <controls:ToolCard
-                x:Name="GamingCard"
-                Icon="TopSpeed24"
-                Title="Gaming optimize"
-                Status="Not scanned">
-                <StackPanel>
-                    <ui:InfoBar
-                        Margin="0,0,0,14"
-                        Severity="Informational"
-                        IsClosable="False"
-                        IsOpen="True"
-                        Title="Only a vetted, conservative list"
-                        Message="This changes a fixed set of known-safe items (telemetry/printing/bloat services, SysMain, Game DVR background recording and Widgets). Every change is reversible in Windows and none of it touches your games. The process list below is shown for context only." />
-
-                    <controls:RemediationSection
-                        x:Name="GamingSection"
-                        Description="Turn off background Windows features a gaming-only machine does not need — telemetry/bloat services and Windows Widgets (which keeps msedgewebview2 running). Scan to review; Apply makes the changes stick after a reboot."
-                        CompliantTitle="Already optimized"
-                        CompliantMessage="Every targeted service is already disabled."
-                        AppliedMessage="All targeted services are disabled."
-                        RemainingMessage="Re-scan after a reboot if anything remains — some services only stop on restart." />
-
-                    <TextBlock Style="{StaticResource BodyStrongText}" Margin="0,18,0,8" Text="Running processes" />
-                    <ItemsControl x:Name="ProcessList">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Margin="2,6">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Style="{StaticResource BodyText}" VerticalAlignment="Center" Text="{Binding Name}" />
-                                    <TextBlock Grid.Column="1" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Text="{Binding Instances}" />
-                                    <TextBlock Grid.Column="2" Style="{StaticResource CaptionText}" MinWidth="72" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding Memory}" />
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </controls:ToolCard>
-
-            <controls:ToolCard
-                x:Name="PowerPlanCard"
-                Icon="Flash24"
-                Title="Power plan"
-                Status="Checking">
-                <StackPanel>
+            <Grid Margin="0,0,0,20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,24,0">
+                    <TextBlock Style="{StaticResource TitleText}" Text="Performance" />
                     <TextBlock
-                        Margin="0,0,0,14"
+                        Margin="0,4,0,0"
                         Style="{StaticResource CaptionText}"
-                        FontSize="13"
-                        Text="Switch between the Balanced and High performance power plans. High performance keeps the CPU ready at all times instead of parking cores and lowering clocks — measurably snappier on desktops, at the cost of more idle power draw." />
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource BodyStrongText}" Text="High performance plan" />
-                            <TextBlock
-                                x:Name="PowerPlanStateText"
-                                Margin="0,2,0,0"
-                                Style="{StaticResource CaptionText}"
-                                Text="Checking active plan." />
-                        </StackPanel>
-                        <ui:ToggleSwitch
-                            x:Name="PowerPlanToggle"
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            Click="OnPowerPlanToggle" />
-                    </Grid>
-
-                    <ui:InfoBar
-                        x:Name="PowerPlanError"
-                        Margin="0,14,0,0"
-                        Severity="Error"
-                        IsClosable="True"
-                        IsOpen="False"
-                        Title="Power plan change failed" />
+                        FontSize="14"
+                        Text="Free up background resources this machine doesn't need." />
                 </StackPanel>
-            </controls:ToolCard>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ui:ProgressRing
+                        x:Name="ScanRing"
+                        Width="22"
+                        Height="22"
+                        Margin="0,0,12,0"
+                        IsIndeterminate="True"
+                        Visibility="Collapsed" />
+                    <ui:Button
+                        x:Name="ScanButton"
+                        Appearance="Primary"
+                        Icon="{ui:SymbolIcon Search24}"
+                        Content="Scan"
+                        Click="OnScanClick" />
+                </StackPanel>
+            </Grid>
 
-            <controls:ToolCard
-                x:Name="IndexingCard"
-                Icon="DocumentSearch24"
-                Title="Search indexing"
-                Status="Checking">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
                 <StackPanel>
-                    <ui:InfoBar
-                        Margin="0,0,0,14"
-                        Severity="Warning"
-                        IsClosable="False"
-                        IsOpen="True"
-                        Title="Trade-off"
-                        Message="The indexer (WSearch) can keep disks busy in the background. Turning it off frees that up, but Start-menu file and document search stops returning results and Outlook search breaks — app and settings search keep working. Skip this on machines where you search for files often." />
-
                     <Grid>
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource BodyStrongText}" Text="Index files for search" />
-                            <TextBlock
-                                x:Name="IndexingStateText"
-                                Margin="0,2,0,0"
-                                Style="{StaticResource CaptionText}"
-                                Text="Checking service state." />
+                        <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="TopSpeed24" />
+                        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource ToolTitle}" Text="Gaming optimize" />
+                                <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                    <ui:SymbolIcon.ToolTip>
+                                        <ToolTip Placement="Mouse">
+                                            <TextBlock
+                                                Style="{StaticResource InfoTipText}"
+                                                Text="Turns off a fixed, vetted set of background features a gaming-only machine doesn't need — telemetry/printing/bloat services, SysMain, Game DVR background recording and Windows Widgets (which keeps msedgewebview2 running). Every change is reversible in Windows and none of it touches your games. Some services only fully stop after a reboot. The process list below is shown for context only." />
+                                        </ToolTip>
+                                    </ui:SymbolIcon.ToolTip>
+                                </ui:SymbolIcon>
+                            </StackPanel>
+                            <TextBlock x:Name="GamingStatusText" Style="{StaticResource ToolStatus}" Text="Not scanned" />
                         </StackPanel>
-                        <ui:ToggleSwitch
-                            x:Name="IndexingToggle"
-                            Grid.Column="1"
+                        <ui:Button
+                            x:Name="GamingApplyButton"
+                            Grid.Column="2"
                             VerticalAlignment="Center"
-                            Click="OnIndexingToggle" />
+                            Appearance="Primary"
+                            Icon="{ui:SymbolIcon Checkmark24}"
+                            Content="Optimize"
+                            Click="OnGamingApplyClick" />
                     </Grid>
-
-                    <ui:InfoBar
-                        x:Name="IndexingError"
-                        Margin="0,14,0,0"
-                        Severity="Error"
-                        IsClosable="True"
-                        IsOpen="False"
-                        Title="Search indexing change failed" />
+                    <Border x:Name="GamingResults" Style="{StaticResource ToolResults}">
+                        <ItemsControl x:Name="GamingList" ItemTemplate="{StaticResource FindingRow}" />
+                    </Border>
+                    <Border x:Name="ProcessResults" Style="{StaticResource ToolResults}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CaptionText}" FontSize="12" Margin="0,0,0,6" Text="Running processes" />
+                            <ItemsControl x:Name="ProcessList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Style="{StaticResource BodyText}" FontSize="13" VerticalAlignment="Center" Text="{Binding Name}" />
+                                            <TextBlock Grid.Column="1" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Margin="0,0,12,0" Text="{Binding Instances}" />
+                                            <TextBlock Grid.Column="2" Style="{StaticResource CaptionText}" MinWidth="72" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding Memory}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </controls:ToolCard>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="Flash24" />
+                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolTitle}" Text="High performance power plan" />
+                            <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                <ui:SymbolIcon.ToolTip>
+                                    <ToolTip Placement="Mouse">
+                                        <TextBlock
+                                            Style="{StaticResource InfoTipText}"
+                                            Text="Switches between the Balanced and High performance power plans. High performance keeps the CPU ready at all times instead of parking cores and lowering clocks — measurably snappier on desktops, at the cost of more idle power draw." />
+                                    </ToolTip>
+                                </ui:SymbolIcon.ToolTip>
+                            </ui:SymbolIcon>
+                        </StackPanel>
+                        <TextBlock x:Name="PowerPlanStatusText" Style="{StaticResource ToolStatus}" Text="Checking active plan" />
+                    </StackPanel>
+                    <ui:ToggleSwitch
+                        x:Name="PowerPlanToggle"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Click="OnPowerPlanToggle" />
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="DocumentSearch24" />
+                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolTitle}" Text="Disable search indexing" />
+                            <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                <ui:SymbolIcon.ToolTip>
+                                    <ToolTip Placement="Mouse">
+                                        <TextBlock
+                                            Style="{StaticResource InfoTipText}"
+                                            Text="Indexing is on by default. The indexer (WSearch) can keep disks busy in the background — turn this on to disable it and free that up. While disabled, Start-menu file and document search stops returning results and Outlook search breaks; app and settings search keep working. Turn it off to switch indexing back on. Skip this on machines where you search for files often." />
+                                    </ToolTip>
+                                </ui:SymbolIcon.ToolTip>
+                            </ui:SymbolIcon>
+                        </StackPanel>
+                        <TextBlock x:Name="IndexingStatusText" Style="{StaticResource ToolStatus}" Text="Checking service state" />
+                    </StackPanel>
+                    <ui:ToggleSwitch
+                        x:Name="IndexingToggle"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Click="OnIndexingToggle" />
+                </Grid>
+            </Border>
 
         </StackPanel>
     </ScrollViewer>

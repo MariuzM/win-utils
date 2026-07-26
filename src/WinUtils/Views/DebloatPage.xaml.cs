@@ -1,6 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
-using Wpf.Ui.Controls;
+using WinUtils.Controls;
 using WinUtils.Services;
 
 // Wpf.Ui.Controls ships its own MessageBox; keep the familiar Win32 dialogs.
@@ -16,42 +16,119 @@ public partial class DebloatPage : UserControl
     private readonly OneDriveRemover _oneDrive = new();
     private readonly CopilotRemover _copilot = new();
     private readonly BrowserManager _browsers = new();
+    private bool _busy;
+    private bool _edgeInstalled;
+    private int? _oneDrivePending;
+    private int? _copilotPending;
+    private int? _edgePending;
 
     public DebloatPage()
     {
         InitializeComponent();
-
-        OneDriveSection.ScanFunc = () => _oneDrive.Scan();
-        OneDriveSection.ApplyAction = () => _oneDrive.Apply();
-        OneDriveSection.StatusChanged += (_, status) => OneDriveCard.Status = status;
-
-        CopilotSection.ScanFunc = () => _copilot.Scan();
-        CopilotSection.ApplyAction = () => _copilot.Apply();
-        CopilotSection.StatusChanged += (_, status) => CopilotCard.Status = status;
-
-        EdgeLeftoverSection.ScanFunc = () => new EdgeLeftoverScanner().Scan();
-        EdgeLeftoverSection.ApplyAction = () => new EdgeLeftoverScanner().Clean();
-        EdgeLeftoverSection.ConfirmApply = ConfirmLeftoverClean;
-
-        LoadEdgeStatus();
+        _edgeInstalled = _browsers.IsEdgeInstalled();
+        EdgeStatusText.Text = _edgeInstalled
+            ? _browsers.EdgeVersion() is { } v ? $"Installed — v{v}" : "Installed"
+            : "Not installed — scan to check for leftovers";
         RefreshDeviceApps();
+        RefreshControls();
+    }
+
+    private async void OnScanClick(object sender, RoutedEventArgs e)
+    {
+        SetBusy(true);
+        _oneDrivePending = await ToolRow.ScanAsync(
+            () => _oneDrive.Scan(), OneDriveStatusText, OneDriveList, OneDriveResults,
+            "Nothing found — OneDrive is fully removed", "remove");
+        _copilotPending = await ToolRow.ScanAsync(
+            () => _copilot.Scan(), CopilotStatusText, CopilotList, CopilotResults,
+            "Nothing found — Copilot is fully removed", "remove");
+        (_edgeInstalled, var version) = await Task.Run(() => (_browsers.IsEdgeInstalled(), _browsers.EdgeVersion()));
+        _edgePending = await ToolRow.ScanAsync(
+            () => new EdgeLeftoverScanner().Scan(), EdgeStatusText, EdgeList, EdgeResults,
+            "Nothing found — Edge is fully removed", "remove");
+        if (_edgeInstalled)
+        {
+            var installed = version is null ? "Installed" : $"Installed — v{version}";
+            EdgeStatusText.Text = _edgePending > 0
+                ? $"{installed} · {ToolRow.Plural(_edgePending.Value, "leftover item")} found"
+                : installed;
+        }
+        RefreshDeviceApps();
+        SetBusy(false);
+    }
+
+    private async void OnOneDriveRemoveClick(object sender, RoutedEventArgs e)
+    {
+        var confirmed = Confirm(
+            "Remove OneDrive",
+            "Remove OneDrive and delete its leftover folders?\n\n"
+                + "This includes your user OneDrive folder and anything still in it.");
+        if (!confirmed)
+            return;
+
+        SetBusy(true);
+        await Task.Run(() => _oneDrive.Apply());
+        _oneDrivePending = await ToolRow.ScanAsync(
+            () => _oneDrive.Scan(), OneDriveStatusText, OneDriveList, OneDriveResults,
+            "Removed — nothing left behind", "remove");
+        SetBusy(false);
+    }
+
+    private async void OnCopilotRemoveClick(object sender, RoutedEventArgs e)
+    {
+        SetBusy(true);
+        await Task.Run(() => _copilot.Apply());
+        _copilotPending = await ToolRow.ScanAsync(
+            () => _copilot.Scan(), CopilotStatusText, CopilotList, CopilotResults,
+            "Removed — nothing left behind", "remove");
+        SetBusy(false);
+    }
+
+    private async void OnEdgeRemoveClick(object sender, RoutedEventArgs e)
+    {
+        var confirmed = Confirm(
+            "Completely remove Microsoft Edge",
+            "Completely remove Microsoft Edge and block it from silently reinstalling?\n\n"
+                + "This also cleans Edge's leftover files, registry keys, tasks, services and shortcuts. "
+                + "The WebView2 runtime is kept so apps that embed it continue working. "
+                + "Make sure another browser is installed first.");
+        if (!confirmed)
+            return;
+
+        SetBusy(true);
+        var result = await Task.Run(() =>
+        {
+            var removal = _browsers.IsEdgeInstalled() ? _browsers.RemoveEdge() : null;
+            new EdgeLeftoverScanner().Clean();
+            return removal;
+        });
+        _edgeInstalled = result is { Ok: true } ? false : await Task.Run(() => _browsers.IsEdgeInstalled());
+        _edgePending = await ToolRow.ScanAsync(
+            () => new EdgeLeftoverScanner().Scan(), EdgeStatusText, EdgeList, EdgeResults,
+            "Removed — nothing left behind. WebView2 was kept.", "remove");
+        if (_edgeInstalled)
+            EdgeStatusText.Text = result is { Ok: false }
+                ? $"{result.Title} — {result.Message}"
+                : "Still installed — try again after a restart";
+        else if (_edgePending > 0)
+            EdgeStatusText.Text = $"{ToolRow.Plural(_edgePending.Value, "leftover item")} remain — restart Windows, then remove again";
+        SetBusy(false);
     }
 
     private void RefreshDeviceApps()
     {
         var enabled = DeviceMetadataService.IsAutoDownloadEnabled();
-        DeviceAppsToggle.IsChecked = enabled;
-        DeviceAppsStateText.Text = enabled
-            ? "On — Windows Update auto-installs companion apps for plugged-in devices."
-            : "Off — companion app auto-downloads are blocked.";
-        DeviceAppsCard.Status = enabled ? "Auto-install on" : "Blocked";
+        DeviceAppsToggle.IsChecked = !enabled;
+        DeviceAppsStatusText.Text = enabled
+            ? "Allowed — Windows Update auto-installs companion apps for plugged-in devices"
+            : "Blocked — companion apps won't be auto-installed";
     }
 
     private void OnDeviceAppsToggle(object sender, RoutedEventArgs e)
     {
         try
         {
-            DeviceMetadataService.SetAutoDownloadEnabled(DeviceAppsToggle.IsChecked == true);
+            DeviceMetadataService.SetAutoDownloadEnabled(DeviceAppsToggle.IsChecked != true);
         }
         catch
         {
@@ -60,54 +137,23 @@ public partial class DebloatPage : UserControl
         RefreshDeviceApps();
     }
 
-    private void LoadEdgeStatus()
-    {
-        var installed = _browsers.IsEdgeInstalled();
-        var version = _browsers.EdgeVersion();
+    private bool Confirm(string title, string message) =>
+        MessageBox.Show(Window.GetWindow(this), message, title, MessageBoxButton.YesNo, MessageBoxImage.Warning)
+            == MessageBoxResult.Yes;
 
-        EdgeDetailText.Text = installed
-            ? version is not null ? $"Installed — v{version}" : "Installed"
-            : "Not installed.";
-        EdgeCard.Status = installed ? "Installed" : "Not installed";
-        RemoveEdgeButton.IsEnabled = installed;
+    private void SetBusy(bool busy)
+    {
+        _busy = busy;
+        RefreshControls();
     }
 
-    private static bool ConfirmLeftoverClean() =>
-        MessageBox.Show(
-            "Remove the Microsoft Edge leftovers found by the scan?\n\n"
-                + "This deletes Edge's leftover folders, registry keys, scheduled tasks, services and shortcuts. "
-                + "The WebView2 runtime and the updater it depends on are kept.",
-            "Clean up Edge leftovers",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning) == MessageBoxResult.Yes;
-
-    private async void OnRemoveEdgeClick(object sender, RoutedEventArgs e)
+    private void RefreshControls()
     {
-        var confirm = MessageBox.Show(
-            Window.GetWindow(this),
-            "Uninstall Microsoft Edge and block it from silently reinstalling?\n\n"
-                + "The WebView2 runtime is kept, so apps that embed it keep working. Make sure another browser is installed first.",
-            "Remove Microsoft Edge",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-        if (confirm != MessageBoxResult.Yes)
-            return;
-
-        SetEdgeBusy(true);
-        var result = await Task.Run(() => _browsers.RemoveEdge());
-        LoadEdgeStatus();
-
-        EdgeResultBar.Severity = result.Ok ? InfoBarSeverity.Success : InfoBarSeverity.Error;
-        EdgeResultBar.Title = result.Title;
-        EdgeResultBar.Message = result.Message;
-        EdgeResultBar.IsOpen = true;
-
-        SetEdgeBusy(false);
-    }
-
-    private void SetEdgeBusy(bool busy)
-    {
-        EdgeBusyRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
-        RemoveEdgeButton.IsEnabled = !busy && _browsers.IsEdgeInstalled();
+        ScanRing.Visibility = _busy ? Visibility.Visible : Visibility.Collapsed;
+        ScanButton.IsEnabled = !_busy;
+        OneDriveRemoveButton.IsEnabled = !_busy && _oneDrivePending is null or > 0;
+        CopilotRemoveButton.IsEnabled = !_busy && _copilotPending is null or > 0;
+        EdgeRemoveButton.IsEnabled = !_busy && (_edgeInstalled || _edgePending is null or > 0);
+        DeviceAppsToggle.IsEnabled = !_busy;
     }
 }

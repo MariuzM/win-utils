@@ -6,135 +6,185 @@
     xmlns:controls="clr-namespace:WinUtils.Controls">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" controls:WheelScroll.Proportional="True">
-        <StackPanel Margin="32,20,32,32" MaxWidth="920" HorizontalAlignment="Left">
+        <StackPanel Margin="32,20,32,32">
 
-            <TextBlock Style="{StaticResource TitleText}" Text="Debloat" />
-            <TextBlock
-                Margin="0,4,0,20"
-                Style="{StaticResource CaptionText}"
-                FontSize="14"
-                Text="Remove the bundled Microsoft apps you don't use, along with the leftovers and policy keys that let Windows Update quietly put them back." />
-
-            <controls:ToolCard
-                x:Name="OneDriveCard"
-                Icon="Cloud24"
-                Title="Remove OneDrive"
-                Status="Not scanned">
-                <controls:RemediationSection
-                    x:Name="OneDriveSection"
-                    Description="Uninstall OneDrive, delete its leftover files, and revert the registry and policy entries that Windows updates can re-add. Scan first to see exactly what will change."
-                    WarningTitle="Applying deletes files"
-                    WarningBody="Apply removes the folders listed below, including your user OneDrive folder and anything still in it. Nothing is deleted until you review the scan and apply."
-                    CompliantTitle="OneDrive is fully removed" />
-            </controls:ToolCard>
-
-            <controls:ToolCard
-                x:Name="CopilotCard"
-                Icon="Bot24"
-                Title="Remove Copilot"
-                Status="Not scanned">
-                <controls:RemediationSection
-                    x:Name="CopilotSection"
-                    Description="Uninstall Copilot for all users, deprovision it so new accounts don't get it, and write the policy values that hide it from Windows, the taskbar and Edge."
-                    CompliantTitle="Copilot is fully removed" />
-            </controls:ToolCard>
-
-            <controls:ToolCard
-                x:Name="EdgeCard"
-                Icon="Globe24"
-                Title="Remove Edge &amp; leftovers"
-                Status="Reading…">
-                <StackPanel>
-                    <ui:InfoBar
-                        Margin="0,0,0,14"
-                        Severity="Warning"
-                        IsClosable="False"
-                        IsOpen="True"
-                        Title="Before you remove Edge"
-                        Message="Removing Edge also stops it from silently reinstalling through Windows Update. The separate WebView2 runtime is left in place, so apps that embed it (Teams, new Outlook, the Widgets board) keep working. On some Windows builds and regions Microsoft blocks removal — if that happens, the tool will tell you, and in the EU/EEA you can finish from Settings. Install a replacement browser from the Apps page first so you're never without one." />
-
-                    <Grid Margin="0,0,0,16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource BodyStrongText}" Text="Microsoft Edge" />
-                            <TextBlock x:Name="EdgeDetailText" Margin="0,2,0,0" Style="{StaticResource CaptionText}" Text="Reading…" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <ui:ProgressRing
-                                x:Name="EdgeBusyRing"
-                                Width="22"
-                                Height="22"
-                                Margin="0,0,12,0"
-                                IsIndeterminate="True"
-                                VerticalAlignment="Center"
-                                Visibility="Collapsed" />
-                            <ui:Button
-                                x:Name="RemoveEdgeButton"
-                                Icon="{ui:SymbolIcon Delete24}"
-                                Content="Remove Edge"
-                                Click="OnRemoveEdgeClick" />
-                        </StackPanel>
-                    </Grid>
-
-                    <ui:InfoBar
-                        x:Name="EdgeResultBar"
-                        Margin="0,0,0,16"
-                        IsClosable="False"
-                        IsOpen="False" />
-
-                    <TextBlock Style="{StaticResource BodyStrongText}" Margin="0,0,0,8" Text="Deep scan for leftovers" />
-                    <controls:RemediationSection
-                        x:Name="EdgeLeftoverSection"
-                        Description="After Edge is uninstalled, Windows often leaves folders, registry keys, scheduled tasks, services and shortcuts behind. Scan to find them, then clean them up. The WebView2 runtime and the updater it depends on are always kept."
-                        ScanLabel="Deep scan"
-                        ApplyLabel="Clean up leftovers"
-                        CompliantTitle="No Edge leftovers found"
-                        CompliantMessage="Every checked location is clean. WebView2 was left untouched."
-                        AppliedMessage="Everything was cleaned up and re-verified — nothing left behind."
-                        PendingMessage="Review the list below, then click Clean up leftovers."
-                        RemainingMessage="A reboot may be needed to release files or services still in use, then scan again." />
-                </StackPanel>
-            </controls:ToolCard>
-
-            <controls:ToolCard
-                x:Name="DeviceAppsCard"
-                Icon="UsbPlug24"
-                Title="Manufacturer apps from Windows Update"
-                Status="—">
-                <StackPanel>
+            <Grid Margin="0,0,0,20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,24,0">
+                    <TextBlock Style="{StaticResource TitleText}" Text="Debloat" />
                     <TextBlock
+                        Margin="0,4,0,0"
                         Style="{StaticResource CaptionText}"
-                        FontSize="13"
-                        Margin="0,0,0,14"
-                        Text="Plugging in hardware can make Windows Update silently install the maker's companion app — LG monitor software, Razer Synapse, ASUS Armoury Crate. Turning this off writes the device-metadata policy that blocks those downloads. Drivers keep installing normally." />
+                        FontSize="14"
+                        Text="Remove unwanted Windows apps and prevent them from returning." />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ui:ProgressRing
+                        x:Name="ScanRing"
+                        Width="22"
+                        Height="22"
+                        Margin="0,0,12,0"
+                        IsIndeterminate="True"
+                        Visibility="Collapsed" />
+                    <ui:Button
+                        x:Name="ScanButton"
+                        Appearance="Primary"
+                        Icon="{ui:SymbolIcon Search24}"
+                        Content="Scan"
+                        Click="OnScanClick" />
+                </StackPanel>
+            </Grid>
 
-                    <Grid Margin="0,0,0,14">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <StackPanel>
+                    <Grid>
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource BodyStrongText}" Text="Auto-install device makers' apps" />
-                            <TextBlock x:Name="DeviceAppsStateText" Margin="0,2,0,0" Style="{StaticResource CaptionText}" Text="—" />
+                        <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="Cloud24" />
+                        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource ToolTitle}" Text="OneDrive" />
+                                <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                    <ui:SymbolIcon.ToolTip>
+                                        <ToolTip Placement="Mouse">
+                                            <TextBlock
+                                                Style="{StaticResource InfoTipText}"
+                                                Text="Uninstalls OneDrive, deletes its leftover files, and reverts the registry and policy entries that Windows updates can re-add. Removing deletes the folders found by the scan, including your user OneDrive folder and anything still in it." />
+                                        </ToolTip>
+                                    </ui:SymbolIcon.ToolTip>
+                                </ui:SymbolIcon>
+                            </StackPanel>
+                            <TextBlock x:Name="OneDriveStatusText" Style="{StaticResource ToolStatus}" Text="Not scanned" />
                         </StackPanel>
-                        <ui:ToggleSwitch
-                            x:Name="DeviceAppsToggle"
-                            Grid.Column="1"
+                        <ui:Button
+                            x:Name="OneDriveRemoveButton"
+                            Grid.Column="2"
                             VerticalAlignment="Center"
-                            Click="OnDeviceAppsToggle" />
+                            Appearance="Primary"
+                            Icon="{ui:SymbolIcon Delete24}"
+                            Content="Remove"
+                            Click="OnOneDriveRemoveClick" />
                     </Grid>
-
-                    <ui:InfoBar
-                        Severity="Informational"
-                        IsClosable="False"
-                        IsOpen="True"
-                        Title="Also affects device names and icons"
-                        Message="This writes the Group Policy “Prevent automatic download of applications associated with device metadata” (Device Installation). Windows then also stops fetching device metadata, so some devices may show generic names and icons in Devices and Printers instead of the maker's artwork." />
+                    <Border x:Name="OneDriveResults" Style="{StaticResource ToolResults}">
+                        <ItemsControl x:Name="OneDriveList" ItemTemplate="{StaticResource FindingRow}" />
+                    </Border>
                 </StackPanel>
-            </controls:ToolCard>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="Bot24" />
+                        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource ToolTitle}" Text="Copilot" />
+                                <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                    <ui:SymbolIcon.ToolTip>
+                                        <ToolTip Placement="Mouse">
+                                            <TextBlock
+                                                Style="{StaticResource InfoTipText}"
+                                                Text="Uninstalls Copilot for all users, deprovisions it for new accounts, and writes the policy values that hide it from Windows, the taskbar, and Edge." />
+                                        </ToolTip>
+                                    </ui:SymbolIcon.ToolTip>
+                                </ui:SymbolIcon>
+                            </StackPanel>
+                            <TextBlock x:Name="CopilotStatusText" Style="{StaticResource ToolStatus}" Text="Not scanned" />
+                        </StackPanel>
+                        <ui:Button
+                            x:Name="CopilotRemoveButton"
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Appearance="Primary"
+                            Icon="{ui:SymbolIcon Delete24}"
+                            Content="Remove"
+                            Click="OnCopilotRemoveClick" />
+                    </Grid>
+                    <Border x:Name="CopilotResults" Style="{StaticResource ToolResults}">
+                        <ItemsControl x:Name="CopilotList" ItemTemplate="{StaticResource FindingRow}" />
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="Globe24" />
+                        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource ToolTitle}" Text="Microsoft Edge" />
+                                <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                    <ui:SymbolIcon.ToolTip>
+                                        <ToolTip Placement="Mouse">
+                                            <TextBlock
+                                                Style="{StaticResource InfoTipText}"
+                                                Text="Removes Edge, drops its provisioned package so updates and new accounts don't re-add it, and blocks Windows Update from reinstalling it, then cleans leftover folders, registry keys, scheduled tasks, services, and shortcuts. To open the removal gate on recent Windows builds it patches the region-policy file in System32 (a .bak copy is kept). WebView2 and its updater are kept so apps that embed it keep working. Install a replacement browser from the Apps page first." />
+                                        </ToolTip>
+                                    </ui:SymbolIcon.ToolTip>
+                                </ui:SymbolIcon>
+                            </StackPanel>
+                            <TextBlock x:Name="EdgeStatusText" Style="{StaticResource ToolStatus}" Text="Not scanned" />
+                        </StackPanel>
+                        <ui:Button
+                            x:Name="EdgeRemoveButton"
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Appearance="Primary"
+                            Icon="{ui:SymbolIcon Delete24}"
+                            Content="Remove"
+                            Click="OnEdgeRemoveClick" />
+                    </Grid>
+                    <Border x:Name="EdgeResults" Style="{StaticResource ToolResults}">
+                        <ItemsControl x:Name="EdgeList" ItemTemplate="{StaticResource FindingRow}" />
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="UsbPlug24" />
+                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolTitle}" Text="Manufacturer apps from Windows Update" />
+                            <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                <ui:SymbolIcon.ToolTip>
+                                    <ToolTip Placement="Mouse">
+                                        <TextBlock
+                                            Style="{StaticResource InfoTipText}"
+                                            Text="Blocks Windows Update from automatically installing companion apps such as LG monitor software, Razer Synapse, or ASUS Armoury Crate when hardware is connected. Drivers keep installing normally. This also stops device metadata downloads, so some devices may use generic names and icons in Devices and Printers." />
+                                    </ToolTip>
+                                </ui:SymbolIcon.ToolTip>
+                            </ui:SymbolIcon>
+                        </StackPanel>
+                        <TextBlock x:Name="DeviceAppsStatusText" Style="{StaticResource ToolStatus}" Text="—" />
+                    </StackPanel>
+                    <ui:ToggleSwitch
+                        x:Name="DeviceAppsToggle"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Click="OnDeviceAppsToggle" />
+                </Grid>
+            </Border>
 
         </StackPanel>
     </ScrollViewer>

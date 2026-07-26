@@ -92,8 +92,11 @@
                                 <StackPanel>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ToolCardIcon" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ToolCardTitle" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="ToolCardInfo" />
                                             <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <ui:SymbolIcon
                                             Grid.Column="0"
@@ -103,25 +106,136 @@
                                             Symbol="{TemplateBinding Icon}" />
                                         <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
                                             <TextBlock
+                                                VerticalAlignment="Center"
                                                 FontSize="15"
                                                 FontWeight="SemiBold"
                                                 Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                                 Text="{TemplateBinding Title}" />
                                             <TextBlock
+                                                x:Name="StatusText"
                                                 Margin="0,2,0,0"
                                                 FontSize="12"
                                                 TextWrapping="Wrap"
                                                 Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                 Text="{TemplateBinding Status}" />
                                         </StackPanel>
+                                        <ui:Button
+                                            x:Name="InformationButton"
+                                            Grid.Column="2"
+                                            Width="30"
+                                            Height="30"
+                                            Margin="6,0,0,0"
+                                            Padding="0"
+                                            VerticalAlignment="Center"
+                                            Appearance="Transparent"
+                                            AutomationProperties.Name="More information"
+                                            Icon="{ui:SymbolIcon Info24}"
+                                            Tag="{TemplateBinding Information}"
+                                            ToolTipService.InitialShowDelay="250"
+                                            ToolTipService.ShowDuration="30000">
+                                            <ui:Button.ToolTip>
+                                                <ToolTip Placement="Mouse">
+                                                    <TextBlock
+                                                        MaxWidth="360"
+                                                        Style="{StaticResource BodyText}"
+                                                        FontSize="13"
+                                                        Text="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType={x:Type ToolTip}}}" />
+                                                </ToolTip>
+                                            </ui:Button.ToolTip>
+                                        </ui:Button>
+                                        <ContentPresenter
+                                            x:Name="HeaderActionPresenter"
+                                            Grid.Column="4"
+                                            Margin="14,0,0,0"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center"
+                                            Content="{TemplateBinding HeaderAction}" />
                                     </Grid>
-                                    <ContentPresenter Margin="0,16,0,0" />
+                                    <ContentPresenter x:Name="BodyPresenter" Margin="0,16,0,0" />
                                 </StackPanel>
                             </Border>
+                            <ControlTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Information, RelativeSource={RelativeSource TemplatedParent}}" Value="">
+                                    <Setter TargetName="InformationButton" Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding HeaderAction, RelativeSource={RelativeSource TemplatedParent}}" Value="{x:Null}">
+                                    <Setter TargetName="HeaderActionPresenter" Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Compact, RelativeSource={RelativeSource TemplatedParent}}" Value="True">
+                                    <Setter TargetName="StatusText" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="BodyPresenter" Property="Margin" Value="0" />
+                                </DataTrigger>
+                            </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
             </Style>
+
+            <!--  Minimal single-row tool styles, shared by Debloat / Privacy / Performance.  -->
+            <Style x:Key="ToolTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Style>
+            <Style x:Key="ToolStatus" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Margin" Value="0,3,0,0" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            </Style>
+            <Style x:Key="ToolIcon" TargetType="ui:SymbolIcon">
+                <Setter Property="FontSize" Value="22" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Style>
+            <Style x:Key="InfoTip" TargetType="ui:SymbolIcon">
+                <Setter Property="FontSize" Value="16" />
+                <Setter Property="Margin" Value="8,1,0,0" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Setter Property="Cursor" Value="Help" />
+                <Setter Property="AutomationProperties.Name" Value="More information" />
+                <Setter Property="ToolTipService.InitialShowDelay" Value="200" />
+                <Setter Property="ToolTipService.ShowDuration" Value="60000" />
+            </Style>
+            <Style x:Key="InfoTipText" TargetType="TextBlock">
+                <Setter Property="MaxWidth" Value="380" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="ToolResults" TargetType="Border">
+                <Setter Property="Margin" Value="36,12,0,2" />
+                <Setter Property="Padding" Value="0,10,0,0" />
+                <Setter Property="BorderThickness" Value="0,1,0,0" />
+                <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Style>
+            <DataTemplate x:Key="FindingRow">
+                <Grid Margin="0,5">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        Grid.Column="0"
+                        Style="{StaticResource GlyphText}"
+                        FontSize="15"
+                        Margin="0,2,0,0"
+                        Text="{Binding State, Converter={StaticResource StateGlyph}}"
+                        Foreground="{Binding State, Converter={StaticResource StateBrush}}" />
+                    <StackPanel Grid.Column="1" Margin="12,0">
+                        <TextBlock Style="{StaticResource BodyText}" FontSize="13" Text="{Binding Title}" />
+                        <TextBlock Style="{StaticResource CaptionText}" Margin="0,1,0,0" Text="{Binding Detail}" />
+                    </StackPanel>
+                    <TextBlock
+                        Grid.Column="2"
+                        Style="{StaticResource CaptionText}"
+                        VerticalAlignment="Center"
+                        Text="{Binding Category}" />
+                </Grid>
+            </DataTemplate>
 
         </ResourceDictionary>
     </Application.Resources>

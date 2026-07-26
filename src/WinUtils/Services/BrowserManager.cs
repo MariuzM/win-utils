@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Microsoft.Win32;
 
@@ -44,8 +45,7 @@ public sealed class BrowserManager
         return null;
     }
 
-    public bool IsEdgeInstalled() =>
-        EdgeVersion() is not null || File.Exists(Path.Combine(EdgeAppDir, "msedge.exe"));
+    public bool IsEdgeInstalled() => File.Exists(Path.Combine(EdgeAppDir, "msedge.exe"));
 
     public BrowserState GetBrowserState(BrowserChoice choice)
     {
@@ -61,22 +61,36 @@ public sealed class BrowserManager
         if (!IsEdgeInstalled())
             return new ActionResult(true, "Edge isn't installed", "Microsoft Edge isn't present on this PC.");
 
-        RunPowerShell(EdgeRemovalScript, 300000);
+        var output = RunPowerShell(EdgeRemovalScript, 300000);
+        var stillPresent = output.Contains("STILL_PRESENT", StringComparison.Ordinal)
+            || File.Exists(Path.Combine(EdgeAppDir, "msedge.exe"));
 
-        if (!IsEdgeInstalled())
+        if (!stillPresent)
         {
             return new ActionResult(
                 true,
                 "Microsoft Edge removed",
-                "Edge is uninstalled and blocked from silently reinstalling through Windows Update. The WebView2 runtime was left in place so apps that rely on it keep working. Pick a browser below to install."
+                "Edge is uninstalled, its provisioned package removed so updates and new accounts won't re-add it, and it's blocked from reinstalling through Windows Update. The WebView2 runtime was kept so apps that rely on it keep working. Pick a browser below to install."
             );
         }
 
+        var diag = ExtractDiagnostics(output);
         return new ActionResult(
             false,
             "Edge couldn't be fully removed",
-            "Windows is blocking Edge removal on this build or region. In the EU/EEA you can finish it from Settings › Apps › Installed apps › Microsoft Edge › Uninstall. WebView2 and its dependent apps were left untouched."
+            (string.IsNullOrWhiteSpace(diag) ? "" : diag + "\n\n")
+                + "Full log saved to %TEMP%\\winutils-edge-removal.log — share it so the exact block can be pinned down. A restart then Remove again can release files that were still in use."
         );
+    }
+
+    private static string ExtractDiagnostics(string output)
+    {
+        var tags = new[] { "JSON:", "GEO:", "SETUP:", "APPX:", "RESULT:" };
+        var lines = output
+            .Split('\n')
+            .Select(l => l.Trim())
+            .Where(l => tags.Any(t => l.StartsWith(t, StringComparison.Ordinal)));
+        return string.Join("\n", lines);
     }
 
     public ActionResult InstallBrowser(BrowserChoice choice)
@@ -200,32 +214,61 @@ public sealed class BrowserManager
         + "Write-Output ('EXIT:' + $LASTEXITCODE)\n";
 
     private const string EdgeRemovalScript =
-        "$ErrorActionPreference = 'SilentlyContinue'\n"
-        + "$base = \"${env:ProgramFiles(x86)}\\Microsoft\\Edge\\Application\"\n"
-        + "$setup = Get-ChildItem $base -Recurse -Filter setup.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like '*\\Installer\\setup.exe' } | Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName\n"
-        + "$uninst = 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Microsoft Edge'\n"
-        + "New-Item -Path $uninst -Force | Out-Null\n"
-        + "Set-ItemProperty -Path $uninst -Name 'NoRemove' -Type DWord -Value 0\n"
+        "$ErrorActionPreference = 'Continue'\n"
+        + "$log = \"$env:TEMP\\winutils-edge-removal.log\"\n"
+        + "\"=== WinUtils Edge removal ===\" | Out-File $log\n"
+        + "function Log($m){ $m | Tee-Object -FilePath $log -Append }\n"
+        + "$json = \"$env:SystemRoot\\System32\\IntegratedServicesRegionPolicySet.json\"\n"
+        + "if (Test-Path $json) {\n"
+        + "  try {\n"
+        + "    Copy-Item $json \"$json.bak\" -Force\n"
+        + "    & takeown /f $json 2>&1 | Out-File $log -Append\n"
+        + "    & icacls $json /grant *S-1-5-32-544:F 2>&1 | Out-File $log -Append\n"
+        + "    $j = Get-Content $json -Raw | ConvertFrom-Json\n"
+        + "    $hit = 0\n"
+        + "    foreach ($p in $j.policies) { if ($p.guid -eq '{1bca278a-5d11-4acf-ad2f-f9ab6d7f93a6}' -or $p.'$comment' -like '*Edge is uninstallable*') { $p.defaultState = 'enabled'; if ($p.PSObject.Properties['conditions']) { $p.PSObject.Properties.Remove('conditions') }; $hit++ } }\n"
+        + "    if ($hit -gt 0) { [System.IO.File]::WriteAllText($json, ($j | ConvertTo-Json -Depth 30), (New-Object System.Text.UTF8Encoding($true))); Log \"JSON: unlocked Edge uninstall policy ($hit)\" } else { Log 'JSON: Edge uninstall policy not found' }\n"
+        + "  } catch { Log \"JSON: error $_\" }\n"
+        + "} else { Log 'JSON: not present on this build' }\n"
         + "$geo = 'HKCU:\\Control Panel\\International\\Geo'\n"
-        + "$oldName = (Get-ItemProperty $geo -Name Name -ErrorAction SilentlyContinue).Name\n"
-        + "$oldNation = (Get-ItemProperty $geo -Name Nation -ErrorAction SilentlyContinue).Nation\n"
+        + "$oldName = (Get-ItemProperty $geo -Name Name).Name\n"
+        + "$oldNation = (Get-ItemProperty $geo -Name Nation).Nation\n"
         + "Set-ItemProperty $geo -Name Name -Value 'DE'\n"
         + "Set-ItemProperty $geo -Name Nation -Value '94'\n"
+        + "Log \"GEO: was $oldName, set to DE\"\n"
         + "$pol = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\EdgeUpdate'\n"
         + "New-Item -Path $pol -Force | Out-Null\n"
         + "Set-ItemProperty $pol -Name 'Uninstall{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062}' -Type DWord -Value 1\n"
+        + "$eu = 'HKLM:\\SOFTWARE\\Microsoft\\EdgeUpdate'\n"
+        + "New-Item -Path $eu -Force | Out-Null\n"
+        + "Set-ItemProperty $eu -Name 'DoNotUpdateToEdgeWithChromium' -Type DWord -Value 1\n"
+        + "$base = \"${env:ProgramFiles(x86)}\\Microsoft\\Edge\\Application\"\n"
+        + "$setup = Get-ChildItem $base -Recurse -Filter setup.exe | Where-Object { $_.FullName -like '*\\Installer\\setup.exe' } | Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName\n"
+        + "$uninst = 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Microsoft Edge'\n"
+        + "New-Item -Path $uninst -Force | Out-Null\n"
+        + "Set-ItemProperty -Path $uninst -Name 'NoRemove' -Type DWord -Value 0\n"
         + "if ($setup) {\n"
-        + "  & $setup --uninstall --system-level --verbose-logging --force-uninstall\n"
+        + "  Log \"SETUP: found $setup\"\n"
+        + "  & $setup --uninstall --system-level --verbose-logging --force-uninstall 2>&1 | Out-File $log -Append\n"
+        + "  Log \"SETUP: system-level exit $LASTEXITCODE\"\n"
         + "  Start-Sleep -Seconds 6\n"
-        + "  & $setup --uninstall --verbose-logging --force-uninstall\n"
+        + "  & $setup --uninstall --verbose-logging --force-uninstall 2>&1 | Out-File $log -Append\n"
+        + "  Log \"SETUP: user-level exit $LASTEXITCODE\"\n"
         + "  Start-Sleep -Seconds 3\n"
-        + "}\n"
+        + "} else { Log 'SETUP: setup.exe not found under Edge\\Application' }\n"
+        + "try { Get-AppxProvisionedPackage -Online | Where-Object { $_.PackageName -like 'Microsoft.MicrosoftEdge*' -and $_.PackageName -notlike '*WebView*' } | ForEach-Object { Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName | Out-Null; Log \"APPX: removed $($_.PackageName)\" } } catch { Log \"APPX: error $_\" }\n"
+        + "Remove-Item 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062}' -Recurse -Force -ErrorAction SilentlyContinue\n"
+        + "Remove-Item 'HKLM:\\SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062}' -Recurse -Force -ErrorAction SilentlyContinue\n"
+        + "Log 'REG: cleared stale Edge Stable EdgeUpdate client key'\n"
         + "if ($oldName) { Set-ItemProperty $geo -Name Name -Value $oldName }\n"
         + "if ($oldNation) { Set-ItemProperty $geo -Name Nation -Value $oldNation }\n"
         + "Set-ItemProperty $pol -Name 'Install{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062}' -Type DWord -Value 0\n"
         + "Set-ItemProperty $pol -Name 'Update{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062}' -Type DWord -Value 0\n"
         + "Set-ItemProperty $pol -Name 'Install{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -Type DWord -Value 1\n"
-        + "if (Test-Path \"$base\\msedge.exe\") { Write-Output 'STILL_PRESENT' } else { Write-Output 'REMOVED' }\n";
+        + "$present = Test-Path \"$base\\msedge.exe\"\n"
+        + "Log \"RESULT: msedge.exe still present = $present\"\n"
+        + "Log \"LOG: $log\"\n"
+        + "if ($present) { Write-Output 'STILL_PRESENT' } else { Write-Output 'REMOVED' }\n";
 
     private static string RunPowerShell(string script, int waitMs = 60000)
     {

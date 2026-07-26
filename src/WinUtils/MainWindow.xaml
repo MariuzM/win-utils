@@ -82,6 +82,22 @@
                 </ui:NavigationViewItem>
 
                 <ui:NavigationViewItem
+                    Content="Updates"
+                    TargetPageType="{x:Type views:UpdatesPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="ArrowSync24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItem
+                    Content="Registry"
+                    TargetPageType="{x:Type views:RegistryPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="Broom24" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
+                <ui:NavigationViewItem
                     Content="Personalization"
                     TargetPageType="{x:Type views:PersonalizationPage}">
                     <ui:NavigationViewItem.Icon>

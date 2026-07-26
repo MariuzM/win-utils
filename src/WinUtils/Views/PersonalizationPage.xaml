@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     x:Class="WinUtils.Views.PersonalizationPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -6,195 +6,211 @@
     xmlns:controls="clr-namespace:WinUtils.Controls">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" controls:WheelScroll.Proportional="True">
-        <StackPanel Margin="32,20,32,32" MaxWidth="920" HorizontalAlignment="Left">
+        <StackPanel Margin="32,20,32,32">
 
-            <TextBlock Style="{StaticResource TitleText}" Text="Personalization" />
-            <TextBlock
-                Margin="0,4,0,20"
-                Style="{StaticResource CaptionText}"
-                FontSize="14"
-                Text="Change how the Windows shell looks and behaves." />
+            <StackPanel Margin="0,0,0,20">
+                <TextBlock Style="{StaticResource TitleText}" Text="Personalization" />
+                <TextBlock
+                    Margin="0,4,0,0"
+                    Style="{StaticResource CaptionText}"
+                    FontSize="14"
+                    Text="Change how the Windows shell looks and behaves." />
+            </StackPanel>
 
-            <controls:ToolCard
-                x:Name="StartMenuCard"
-                Icon="Grid24"
-                Title="Start menu"
-                Status="Not scanned">
-                <controls:RemediationSection
-                    x:Name="StartMenuSection"
-                    Description="Switch Start to the &quot;More pins&quot; layout and hide the Recommended section. Applying restarts Explorer so the change takes effect immediately."
-                    ApplyLabel="Apply &amp; restart Explorer"
-                    CompliantTitle="Start menu already configured"
-                    PendingMessage="Review the list below, then apply. Explorer will restart." />
-            </controls:ToolCard>
-
-            <controls:ToolCard
-                x:Name="DarkModeCard"
-                Icon="DarkTheme24"
-                Title="Windows color mode"
-                Status="Checking">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
                 <StackPanel>
-                    <TextBlock
-                        Margin="0,0,0,14"
-                        Style="{StaticResource CaptionText}"
-                        FontSize="13"
-                        Text="Switch Windows surfaces and supported applications between dark and light mode." />
-
                     <Grid>
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource BodyStrongText}" Text="Use dark mode" />
-                            <TextBlock
-                                x:Name="DarkModeStateText"
-                                Margin="0,2,0,0"
-                                Style="{StaticResource CaptionText}"
-                                Text="Checking current color mode." />
+                        <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="Grid24" />
+                        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource ToolTitle}" Text="Start menu" />
+                                <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                    <ui:SymbolIcon.ToolTip>
+                                        <ToolTip Placement="Mouse">
+                                            <TextBlock
+                                                Style="{StaticResource InfoTipText}"
+                                                Text="Switches Start to the &quot;More pins&quot; layout and hides the Recommended section. Applying restarts Explorer so the change takes effect immediately." />
+                                        </ToolTip>
+                                    </ui:SymbolIcon.ToolTip>
+                                </ui:SymbolIcon>
+                            </StackPanel>
+                            <TextBlock x:Name="StartMenuStatusText" Style="{StaticResource ToolStatus}" Text="Checking" />
                         </StackPanel>
-                        <ui:ToggleSwitch
-                            x:Name="DarkModeToggle"
-                            Grid.Column="1"
+                        <ui:Button
+                            x:Name="StartMenuApplyButton"
+                            Grid.Column="2"
                             VerticalAlignment="Center"
-                            Click="OnDarkModeToggle" />
+                            Appearance="Primary"
+                            Icon="{ui:SymbolIcon Checkmark24}"
+                            Content="Apply"
+                            IsEnabled="False"
+                            Click="OnStartMenuApplyClick" />
                     </Grid>
-
-                    <ui:InfoBar
-                        x:Name="DarkModeError"
-                        Margin="0,14,0,0"
-                        Severity="Error"
-                        IsClosable="True"
-                        IsOpen="False"
-                        Title="Color mode setting failed" />
+                    <Border x:Name="StartMenuResults" Style="{StaticResource ToolResults}">
+                        <ItemsControl x:Name="StartMenuList" ItemTemplate="{StaticResource FindingRow}" />
+                    </Border>
                 </StackPanel>
-            </controls:ToolCard>
+            </Border>
 
-            <controls:ToolCard
-                x:Name="WindowBordersCard"
-                Icon="BorderNone24"
-                Title="Window borders"
-                Status="Checking">
-                <StackPanel>
-                    <TextBlock
-                        Margin="0,0,0,14"
-                        Style="{StaticResource CaptionText}"
-                        FontSize="13"
-                        Text="Remove the bright DWM outline around supported Windows 11 windows. A tiny event-driven helper starts at sign-in and stays idle until a window is shown or activated." />
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource BodyStrongText}" Text="Remove window borders" />
-                            <TextBlock
-                                x:Name="WindowBordersStateText"
-                                Margin="0,2,0,0"
-                                Style="{StaticResource CaptionText}"
-                                Text="Checking availability." />
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="DarkTheme24" />
+                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolTitle}" Text="Dark mode" />
+                            <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                <ui:SymbolIcon.ToolTip>
+                                    <ToolTip Placement="Mouse">
+                                        <TextBlock
+                                            Style="{StaticResource InfoTipText}"
+                                            Text="Switches Windows surfaces and supported applications between dark and light mode." />
+                                    </ToolTip>
+                                </ui:SymbolIcon.ToolTip>
+                            </ui:SymbolIcon>
                         </StackPanel>
-                        <ui:ToggleSwitch
-                            x:Name="WindowBordersToggle"
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            Click="OnWindowBordersToggle" />
-                    </Grid>
+                        <TextBlock x:Name="DarkModeStatusText" Style="{StaticResource ToolStatus}" Text="Checking" />
+                    </StackPanel>
+                    <ui:ToggleSwitch
+                        x:Name="DarkModeToggle"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Click="OnDarkModeToggle" />
+                </Grid>
+            </Border>
 
-                    <ui:InfoBar
-                        x:Name="WindowBordersError"
-                        Margin="0,14,0,0"
-                        Severity="Error"
-                        IsClosable="True"
-                        IsOpen="False"
-                        Title="Window border setting failed" />
-                </StackPanel>
-            </controls:ToolCard>
-
-            <controls:ToolCard
-                x:Name="WindowShadowsCard"
-                Icon="SquareShadow24"
-                Title="Window shadows"
-                Status="Checking">
-                <StackPanel>
-                    <TextBlock
-                        Margin="0,0,0,14"
-                        Style="{StaticResource CaptionText}"
-                        FontSize="13"
-                        Text="The DWM border color has no transparent value — removing the border is as far as that API goes. If a thin dark line still hugs window edges afterwards, it's the drop shadow's inner edge showing where the border used to be. Turning shadows off removes that last line." />
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource BodyStrongText}" Text="Show shadows under windows" />
-                            <TextBlock
-                                x:Name="WindowShadowsStateText"
-                                Margin="0,2,0,0"
-                                Style="{StaticResource CaptionText}"
-                                Text="Checking current setting." />
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="Blur24" />
+                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolTitle}" Text="Transparency effects" />
+                            <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                <ui:SymbolIcon.ToolTip>
+                                    <ToolTip Placement="Mouse">
+                                        <TextBlock
+                                            Style="{StaticResource InfoTipText}"
+                                            Text="The frosted glass look — acrylic blur behind Start, the taskbar, flyouts and other translucent surfaces. Turning it off renders them as solid colors." />
+                                    </ToolTip>
+                                </ui:SymbolIcon.ToolTip>
+                            </ui:SymbolIcon>
                         </StackPanel>
-                        <ui:ToggleSwitch
-                            x:Name="WindowShadowsToggle"
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            Click="OnWindowShadowsToggle" />
-                    </Grid>
+                        <TextBlock x:Name="TransparencyStatusText" Style="{StaticResource ToolStatus}" Text="Checking" />
+                    </StackPanel>
+                    <ui:ToggleSwitch
+                        x:Name="TransparencyToggle"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Click="OnTransparencyToggle" />
+                </Grid>
+            </Border>
 
-                    <ui:InfoBar
-                        x:Name="WindowShadowsError"
-                        Margin="0,14,0,0"
-                        Severity="Error"
-                        IsClosable="True"
-                        IsOpen="False"
-                        Title="Window shadow setting failed" />
-                </StackPanel>
-            </controls:ToolCard>
-
-            <controls:ToolCard
-                x:Name="AnimationsCard"
-                Icon="SlideTransition24"
-                Title="Animation effects"
-                Status="Checking">
-                <StackPanel>
-                    <TextBlock
-                        Margin="0,0,0,14"
-                        Style="{StaticResource CaptionText}"
-                        FontSize="13"
-                        Text="Turn off window minimize/restore animations, menu fades and taskbar animations. Purely cosmetic — everything happens instantly instead of easing in, which makes the machine feel faster." />
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource BodyStrongText}" Text="Play animations" />
-                            <TextBlock
-                                x:Name="AnimationsStateText"
-                                Margin="0,2,0,0"
-                                Style="{StaticResource CaptionText}"
-                                Text="Checking current setting." />
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="BorderNone24" />
+                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolTitle}" Text="Remove window borders" />
+                            <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                <ui:SymbolIcon.ToolTip>
+                                    <ToolTip Placement="Mouse">
+                                        <TextBlock
+                                            Style="{StaticResource InfoTipText}"
+                                            Text="Removes the bright DWM outline around Windows 11 windows. A tiny event-driven helper runs with administrator rights so borders disappear from elevated windows too, and a scheduled task starts it at every sign-in. The Start menu and taskbar outlines are drawn by the shell itself and can't be removed this way." />
+                                    </ToolTip>
+                                </ui:SymbolIcon.ToolTip>
+                            </ui:SymbolIcon>
                         </StackPanel>
-                        <ui:ToggleSwitch
-                            x:Name="AnimationsToggle"
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            Click="OnAnimationsToggle" />
-                    </Grid>
+                        <TextBlock x:Name="WindowBordersStatusText" Style="{StaticResource ToolStatus}" Text="Checking" />
+                    </StackPanel>
+                    <ui:ToggleSwitch
+                        x:Name="WindowBordersToggle"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Click="OnWindowBordersToggle" />
+                </Grid>
+            </Border>
 
-                    <ui:InfoBar
-                        x:Name="AnimationsError"
-                        Margin="0,14,0,0"
-                        Severity="Error"
-                        IsClosable="True"
-                        IsOpen="False"
-                        Title="Animation setting failed" />
-                </StackPanel>
-            </controls:ToolCard>
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="SquareShadow24" />
+                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolTitle}" Text="Window shadows" />
+                            <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                <ui:SymbolIcon.ToolTip>
+                                    <ToolTip Placement="Mouse">
+                                        <TextBlock
+                                            Style="{StaticResource InfoTipText}"
+                                            Text="The drop shadow under windows. With borders removed, its inner edge can still read as a thin dark line hugging window edges — turning shadows off removes that last line." />
+                                    </ToolTip>
+                                </ui:SymbolIcon.ToolTip>
+                            </ui:SymbolIcon>
+                        </StackPanel>
+                        <TextBlock x:Name="WindowShadowsStatusText" Style="{StaticResource ToolStatus}" Text="Checking" />
+                    </StackPanel>
+                    <ui:ToggleSwitch
+                        x:Name="WindowShadowsToggle"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Click="OnWindowShadowsToggle" />
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="SlideTransition24" />
+                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolTitle}" Text="Animation effects" />
+                            <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                <ui:SymbolIcon.ToolTip>
+                                    <ToolTip Placement="Mouse">
+                                        <TextBlock
+                                            Style="{StaticResource InfoTipText}"
+                                            Text="Window minimize/restore animations, menu fades and taskbar animations. Turning them off makes everything happen instantly, which makes the machine feel faster." />
+                                    </ToolTip>
+                                </ui:SymbolIcon.ToolTip>
+                            </ui:SymbolIcon>
+                        </StackPanel>
+                        <TextBlock x:Name="AnimationsStatusText" Style="{StaticResource ToolStatus}" Text="Checking" />
+                    </StackPanel>
+                    <ui:ToggleSwitch
+                        x:Name="AnimationsToggle"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Click="OnAnimationsToggle" />
+                </Grid>
+            </Border>
 
         </StackPanel>
     </ScrollViewer>

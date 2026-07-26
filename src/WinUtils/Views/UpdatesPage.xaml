@@ -1,0 +1,148 @@
+<UserControl
+  x:Class="WinUtils.Views.UpdatesPage"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+  xmlns:controls="clr-namespace:WinUtils.Controls"
+>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" controls:WheelScroll.Proportional="True">
+    <StackPanel Margin="32,20,32,32" MaxWidth="920" HorizontalAlignment="Left">
+
+      <Grid Margin="0,0,0,20">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0" Margin="0,0,24,0">
+          <TextBlock Style="{StaticResource TitleText}" Text="Updates" />
+          <TextBlock
+            Margin="0,4,0,0"
+            Style="{StaticResource CaptionText}"
+            FontSize="14"
+            Text="See every component Windows Update depends on and switch updates between on, security-only and off."
+          />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <ui:ProgressRing
+            x:Name="ScanRing"
+            Width="22"
+            Height="22"
+            Margin="0,0,12,0"
+            IsIndeterminate="True"
+            Visibility="Collapsed"
+          />
+          <ui:Button
+            x:Name="ScanButton"
+            Appearance="Primary"
+            Icon="{ui:SymbolIcon ArrowClockwise24}"
+            Content="Check status"
+            Click="OnScanClick"
+          />
+        </StackPanel>
+      </Grid>
+
+      <controls:ToolCard
+        x:Name="ModeCard"
+        Icon="ArrowSync24"
+        Title="Update mode"
+        Status="Checking current state"
+        Information="Enable restores Windows defaults: it removes every update policy this app can write, restores each service to the startup type and recovery actions it had before, clears any pause, re-enables the update scheduled tasks and removes hosts-file blocks. Security only starts from those same defaults, then holds quality updates 4 days, defers feature upgrades 365 days, pins Windows to its current release so it cannot be upgraded, blocks driver updates and device metadata, and stops automatic reboots and wake-to-install. Disable sets the update policies, turns off Delivery Optimization peer sharing, disables every update scheduled task, disables and stops the update services, clears their auto-restart recovery actions, terminates the running update worker processes, clears the downloaded update payloads, and locks the Update Medic service so it cannot repair any of it. BITS, CryptSvc and Windows Modules Installer are deliberately left running — they are shared with driver installs, TLS validation, Store and Defender downloads."
+      >
+        <StackPanel>
+          <ui:InfoBar x:Name="ApplyBar" Margin="0,0,0,14" IsClosable="True" IsOpen="False" />
+
+          <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="ArrowDownload24" />
+            <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+              <TextBlock Style="{StaticResource ToolTitle}" Text="Enable updates" />
+              <TextBlock
+                Style="{StaticResource ToolStatus}"
+                Text="Windows defaults — feature, quality, security and driver updates install automatically."
+              />
+            </StackPanel>
+            <ui:Button
+              x:Name="EnableButton"
+              Grid.Column="2"
+              MinWidth="96"
+              VerticalAlignment="Center"
+              Content="Apply"
+              Click="OnEnableClick"
+            />
+          </Grid>
+
+          <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="ShieldCheckmark24" />
+            <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+              <TextBlock Style="{StaticResource ToolTitle}" Text="Security updates only" />
+              <TextBlock
+                Style="{StaticResource ToolStatus}"
+                Text="Security patches install after a 4-day hold, so a bad one can be pulled first. Feature upgrades are deferred and Windows is pinned to its current release, driver updates are excluded, and it will not reboot on its own while you are signed in."
+              />
+            </StackPanel>
+            <ui:Button
+              x:Name="SecurityButton"
+              Grid.Column="2"
+              MinWidth="96"
+              VerticalAlignment="Center"
+              Content="Apply"
+              Click="OnSecurityClick"
+            />
+          </Grid>
+
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="ShieldProhibited24" />
+            <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+              <TextBlock Style="{StaticResource ToolTitle}" Text="Disable updates" />
+              <TextBlock
+                Style="{StaticResource ToolStatus}"
+                Text="Stops everything: update services disabled with their auto-restart cleared, every update scheduled task disabled, running update workers killed, and the Update Medic locked so it cannot undo it. No fixes are installed — including security fixes."
+              />
+            </StackPanel>
+            <ui:Button
+              x:Name="DisableButton"
+              Grid.Column="2"
+              MinWidth="96"
+              VerticalAlignment="Center"
+              Content="Apply"
+              Click="OnDisableClick"
+            />
+          </Grid>
+        </StackPanel>
+      </controls:ToolCard>
+
+      <controls:ToolCard
+        x:Name="StatusCard"
+        Icon="DocumentSearch24"
+        Title="Update health"
+        Status="Not checked yet"
+        Information="Reads everything that makes Windows Update work: the update services, the running update worker processes, machine, legacy and per-user group-policy registry values, the pause state, every scheduled task in the five update task folders, the core update files in System32 and hosts-file blocks of update domains."
+      >
+        <StackPanel>
+          <TextBlock
+            x:Name="LegendText"
+            Style="{StaticResource CaptionText}"
+            Margin="0,0,0,12"
+            Text="Green means the component matches the update mode above. Yellow means it does not. Grey means a shared Windows component that is left alone on purpose. Red means broken or unreadable."
+          />
+          <ItemsControl x:Name="StatusList" ItemTemplate="{StaticResource FindingRow}" />
+        </StackPanel>
+      </controls:ToolCard>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

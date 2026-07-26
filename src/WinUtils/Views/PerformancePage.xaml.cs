@@ -1,5 +1,7 @@
-using System.Collections.ObjectModel;
+using System;
+using System.Windows;
 using System.Windows.Controls;
+using WinUtils.Controls;
 using WinUtils.Services;
 
 namespace WinUtils.Views;
@@ -7,112 +9,117 @@ namespace WinUtils.Views;
 public partial class PerformancePage : UserControl
 {
     private readonly GamingOptimizer _optimizer = new();
-    private readonly ObservableCollection<ProcessSummary> _processes = new();
+    private bool _busy;
+    private int? _gamingPending;
 
     public PerformancePage()
     {
         InitializeComponent();
-        ProcessList.ItemsSource = _processes;
-
-        // The process list is context-only, so it piggybacks on the same scan pass.
-        // ScanFunc runs on a background thread, hence the marshal back to the UI thread.
-        GamingSection.ScanFunc = () =>
-        {
-            var procs = _optimizer.ScanProcesses();
-            Dispatcher.Invoke(() =>
-            {
-                _processes.Clear();
-                foreach (var p in procs)
-                    _processes.Add(p);
-            });
-            return _optimizer.Scan();
-        };
-        GamingSection.ApplyAction = () => _optimizer.Apply();
-        GamingSection.StatusChanged += (_, status) => GamingCard.Status = status;
-
         RefreshPowerPlan();
         RefreshIndexing();
+        RefreshControls();
     }
 
-    private async void OnPowerPlanToggle(object sender, System.Windows.RoutedEventArgs _)
+    private async void OnScanClick(object sender, RoutedEventArgs e)
     {
-        bool enabled = PowerPlanToggle.IsChecked == true;
-        PowerPlanToggle.IsEnabled = false;
-        PowerPlanError.IsOpen = false;
+        SetBusy(true);
+        var processes = await Task.Run(() => _optimizer.ScanProcesses());
+        ProcessList.ItemsSource = processes;
+        ProcessResults.Visibility = Visibility.Visible;
+        _gamingPending = await ToolRow.ScanAsync(
+            () => _optimizer.Scan(), GamingStatusText, GamingList, GamingResults,
+            "Already optimized", "disable");
+        RefreshPowerPlan();
+        RefreshIndexing();
+        SetBusy(false);
+    }
 
+    private async void OnGamingApplyClick(object sender, RoutedEventArgs e)
+    {
+        SetBusy(true);
+        await Task.Run(() => _optimizer.Apply());
+        _gamingPending = await ToolRow.ScanAsync(
+            () => _optimizer.Scan(), GamingStatusText, GamingList, GamingResults,
+            "Optimized — re-scan after a reboot if anything remains", "disable");
+        SetBusy(false);
+    }
+
+    private async void OnPowerPlanToggle(object sender, RoutedEventArgs e)
+    {
+        var enabled = PowerPlanToggle.IsChecked == true;
+        SetBusy(true);
         try
         {
             await Task.Run(() => PowerPlanService.SetHighPerformance(enabled));
+            RefreshPowerPlan();
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
-            PowerPlanError.Message = e.Message;
-            PowerPlanError.IsOpen = true;
+            PowerPlanStatusText.Text = $"Change failed — {ex.Message}";
         }
-
-        RefreshPowerPlan();
+        SetBusy(false);
     }
 
     private void RefreshPowerPlan()
     {
         try
         {
-            bool high = PowerPlanService.IsHighPerformance();
+            var high = PowerPlanService.IsHighPerformance();
             PowerPlanToggle.IsChecked = high;
-            PowerPlanToggle.IsEnabled = true;
-            PowerPlanStateText.Text = high
-                ? "On — the High performance plan is active."
-                : "Off — Windows is using another plan (usually Balanced).";
-            PowerPlanCard.Status = high ? "High performance" : "Balanced";
+            PowerPlanStatusText.Text = high
+                ? "On — the High performance plan is active"
+                : "Off — Windows is using another plan (usually Balanced)";
         }
         catch (Exception e)
         {
-            PowerPlanToggle.IsEnabled = false;
-            PowerPlanStateText.Text = "Unable to read the active power plan.";
-            PowerPlanCard.Status = "State unavailable";
-            PowerPlanError.Message = e.Message;
-            PowerPlanError.IsOpen = true;
+            PowerPlanStatusText.Text = $"Unable to read the active power plan — {e.Message}";
         }
     }
 
-    private async void OnIndexingToggle(object sender, System.Windows.RoutedEventArgs _)
+    private async void OnIndexingToggle(object sender, RoutedEventArgs e)
     {
-        bool enabled = IndexingToggle.IsChecked == true;
-        IndexingToggle.IsEnabled = false;
-        IndexingError.IsOpen = false;
-
+        var disable = IndexingToggle.IsChecked == true;
+        SetBusy(true);
         try
         {
-            await Task.Run(() => SearchIndexService.SetEnabled(enabled));
+            await Task.Run(() => SearchIndexService.SetEnabled(!disable));
+            RefreshIndexing();
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
-            IndexingError.Message = e.Message;
-            IndexingError.IsOpen = true;
+            IndexingStatusText.Text = $"Change failed — {ex.Message}";
         }
-
-        RefreshIndexing();
+        SetBusy(false);
     }
 
     private void RefreshIndexing()
     {
         try
         {
-            bool enabled = SearchIndexService.IsEnabled();
-            IndexingToggle.IsChecked = enabled;
-            IndexingToggle.IsEnabled = true;
-            IndexingStateText.Text = enabled
-                ? "On — WSearch indexes files in the background."
-                : "Off — the indexer service is disabled.";
-            IndexingCard.Status = enabled ? "Indexing on" : "Indexing off";
+            var enabled = SearchIndexService.IsEnabled();
+            IndexingToggle.IsChecked = !enabled;
+            IndexingStatusText.Text = enabled
+                ? "Indexing on — WSearch indexes files in the background"
+                : "Indexing disabled — disk freed, but file and document search won't return results";
         }
         catch (Exception e)
         {
-            IndexingToggle.IsEnabled = false;
-            IndexingStateText.Text = "Unable to read the service state.";
-            IndexingCard.Status = "State unavailable";
-            IndexingError.Message = e.Message;
-            IndexingError.IsOpen = true;
+            IndexingStatusText.Text = $"Unable to read the service state — {e.Message}";
         }
+    }
+
+    private void SetBusy(bool busy)
+    {
+        _busy = busy;
+        RefreshControls();
+    }
+
+    private void RefreshControls()
+    {
+        ScanRing.Visibility = _busy ? Visibility.Visible : Visibility.Collapsed;
+        ScanButton.IsEnabled = !_busy;
+        GamingApplyButton.IsEnabled = !_busy && _gamingPending is null or > 0;
+        PowerPlanToggle.IsEnabled = !_busy;
+        IndexingToggle.IsEnabled = !_busy;
     }
 }
