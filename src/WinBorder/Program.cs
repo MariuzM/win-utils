@@ -27,8 +27,25 @@ internal static unsafe class Program
     private const uint CreateWaitableTimerHighResolution = 0x0002;
     private const uint TimerAllAccess = 0x1F0003;
     private const uint TimerResolutionMilliseconds = 1;
-    private const int BurstPasses = 1;
-    private const long BurstPassDelay = -20000;
+    private const int ClassNameCapacity = 32;
+    private const string MenuClassName = "#32768";
+    private const string TooltipClassName = "tooltips_class32";
+
+    // Gaps between re-clearing passes after an activation, in 100ns units (negative =
+    // relative). DWM re-applies a window's active border a frame or two after the
+    // foreground change, so a single immediate pass loses the race and the border
+    // sticks until the next activation. Back off across ~400ms to cover slow apps
+    // without sweeping every window continuously.
+    private static readonly long[] BurstSchedule =
+    {
+        -50_000, // 5ms
+        -100_000, // 10ms
+        -250_000, // 25ms
+        -500_000, // 50ms
+        -1_000_000, // 100ms
+        -2_000_000, // 200ms
+        -4_000_000, // 400ms
+    };
 
     private static nint _burstEvent;
     private static nint _workerStopEvent;
@@ -212,26 +229,45 @@ internal static unsafe class Program
 
     private static void RunBurst(nint timer)
     {
-        nint* handles = stackalloc nint[2];
+        nint* handles = stackalloc nint[3];
         handles[0] = _workerStopEvent;
         handles[1] = timer;
+        handles[2] = _burstEvent;
 
         Native.TimeBeginPeriod(TimerResolutionMilliseconds);
 
         try
         {
-            for (int i = 0; i < BurstPasses; i++)
+            bool restart = true;
+
+            while (restart)
             {
-                SetAllBorders(DwmColorNone);
+                restart = false;
 
-                if (timer == 0)
-                    continue;
+                foreach (long delay in BurstSchedule)
+                {
+                    SetAllBorders(DwmColorNone);
 
-                long due = BurstPassDelay;
-                Native.SetWaitableTimer(timer, &due, 0, 0, 0, false);
+                    if (timer == 0)
+                        continue;
 
-                if (Native.WaitForMultipleObjects(2, handles, false, Infinite) == WaitObject0)
-                    break;
+                    long due = delay;
+                    Native.SetWaitableTimer(timer, &due, 0, 0, 0, false);
+
+                    uint wait = Native.WaitForMultipleObjects(3, handles, false, Infinite);
+
+                    if (wait == WaitObject0)
+                        return;
+
+                    // A new activation landed mid-burst — restart the schedule so the
+                    // window that just came forward gets the full set of passes instead
+                    // of only whatever is left of the previous one.
+                    if (wait == WaitObject0 + 2)
+                    {
+                        restart = true;
+                        break;
+                    }
+                }
             }
         }
         finally
@@ -248,15 +284,37 @@ internal static unsafe class Program
     [UnmanagedCallersOnly]
     private static int RemoveBorder(nint window, nint lParam)
     {
-        SetBorder(window, DwmColorNone);
+        if (!IsSystemPopup(window))
+            SetBorder(window, DwmColorNone);
+
         return 1;
     }
 
     [UnmanagedCallersOnly]
     private static int RestoreBorder(nint window, nint lParam)
     {
-        SetBorder(window, DwmColorDefault);
+        if (!IsSystemPopup(window))
+            SetBorder(window, DwmColorDefault);
+
         return 1;
+    }
+
+    // Menus and tooltips must be left alone. DWM already gives them a subtle two
+    // pixel border, and writing DWMWA_BORDER_COLOR to one of these windows -- even
+    // DWMWA_COLOR_NONE -- replaces that with a single bright edge instead of
+    // removing it, which reads as a white outline around the context menu. It looks
+    // intermittent because it only lands when a sweep coincides with the menu being
+    // on screen.
+    private static bool IsSystemPopup(nint window)
+    {
+        char* buffer = stackalloc char[ClassNameCapacity];
+        int length = Native.GetClassName(window, buffer, ClassNameCapacity);
+        if (length <= 0)
+            return false;
+
+        var name = new ReadOnlySpan<char>(buffer, length);
+        return name.Equals(MenuClassName, StringComparison.Ordinal)
+            || name.Equals(TooltipClassName, StringComparison.OrdinalIgnoreCase);
     }
 
     [UnmanagedCallersOnly]
@@ -280,7 +338,8 @@ internal static unsafe class Program
             return;
         }
 
-        SetBorder(window, DwmColorNone);
+        if (!IsSystemPopup(window))
+            SetBorder(window, DwmColorNone);
     }
 
     private static void SetBorder(nint window, uint color)

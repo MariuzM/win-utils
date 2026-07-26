@@ -129,6 +129,9 @@ internal static unsafe partial class Native
     [LibraryImport("user32.dll", EntryPoint = "DispatchMessageW")]
     public static partial nint DispatchMessage(ref Message message);
 
+    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
+    public static partial int GetClassName(nint window, char* className, int count);
+
     [LibraryImport("dwmapi.dll", EntryPoint = "DwmSetWindowAttribute")]
     public static partial int DwmSetWindowAttribute(nint window, uint attribute, uint* value, uint size);
 }
