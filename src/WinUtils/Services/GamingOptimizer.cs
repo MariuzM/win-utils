@@ -21,6 +21,7 @@ public sealed class GamingOptimizer
     private const string DshPolicy = @"SOFTWARE\Policies\Microsoft\Dsh";
     private const string ExplorerAdvanced = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
     private const string WidgetsPackage = "MicrosoftWindows.Client.WebExperience";
+    private const string CrossDeviceResume = @"Software\Microsoft\Windows\CurrentVersion\CrossDeviceResume\Configuration";
 
     private sealed class Rule
     {
@@ -35,6 +36,7 @@ public sealed class GamingOptimizer
         ("DiagTrack", "Connected User Experiences and Telemetry", "Telemetry"),
         ("dmwappushservice", "Device Management WAP Push", "Telemetry"),
         ("WerSvc", "Windows Error Reporting", "Telemetry"),
+        ("whesvc", "Windows Health and Optimized Experiences", "Telemetry"),
         ("Spooler", "Print Spooler", "Printing"),
         ("Fax", "Fax", "Printing"),
         ("MapsBroker", "Downloaded Maps Manager", "Bloat"),
@@ -44,7 +46,33 @@ public sealed class GamingOptimizer
         ("SysMain", "SysMain (Superfetch)", "Performance"),
     };
 
+    /// <summary>
+    /// Peripheral-suite services that keep running long after the hardware is gone — a very common
+    /// leftover on a machine that has cycled through mice and headsets. Each is only a finding when
+    /// no device from that vendor is actually plugged in, so a live peripheral is never touched.
+    /// </summary>
+    private static readonly (string Service, string Title, string Vendor, string VendorId)[] VendorServices =
+    {
+        ("Razer Game Manager Service 3", "Razer Game Manager", "Razer", "VID_1532"),
+        ("Razer Synapse Service", "Razer Synapse", "Razer", "VID_1532"),
+        ("Razer Central Service", "Razer Central", "Razer", "VID_1532"),
+        ("CorsairService", "Corsair iCUE service", "Corsair", "VID_1B1C"),
+        ("SteelSeriesEngineService", "SteelSeries Engine", "SteelSeries", "VID_1038"),
+    };
+
+    /// <summary>
+    /// Vendor auto-updaters, demoted to on-demand rather than disabled: the companion app still
+    /// works and can still start them, they just stop booting with Windows to sit idle.
+    /// </summary>
+    private static readonly (string Service, string Title)[] UpdaterServices =
+    {
+        ("LGHUBUpdaterService", "Logitech G HUB updater"),
+    };
+
     private readonly List<Rule> _rules;
+
+    /// <summary>Vendor IDs of devices currently attached, refreshed at the start of each scan.</summary>
+    private HashSet<string>? _presentVendorIds;
 
     public GamingOptimizer()
     {
@@ -53,6 +81,7 @@ public sealed class GamingOptimizer
 
     public List<RemediationCheck> Scan()
     {
+        _presentVendorIds = null;
         var results = new List<RemediationCheck>();
         foreach (var rule in _rules)
         {
@@ -83,6 +112,7 @@ public sealed class GamingOptimizer
 
     public void Apply()
     {
+        _presentVendorIds = null;
         foreach (var rule in _rules)
         {
             CheckState state;
@@ -156,6 +186,58 @@ public sealed class GamingOptimizer
                 }
             );
         }
+
+        foreach (var v in VendorServices)
+        {
+            var (service, vendor, vendorId) = (v.Service, v.Vendor, v.VendorId);
+            rules.Add(
+                new Rule
+                {
+                    Category = "Peripherals",
+                    Title = v.Title,
+                    Evaluate = () =>
+                    {
+                        using var key = Registry.LocalMachine.OpenSubKey($@"{ServicesRoot}\{service}", false);
+                        if (key is null)
+                            return (CheckState.NotApplicable, $"Not installed — {service}");
+
+                        if (VendorHardwarePresent(vendorId))
+                            return (CheckState.NotApplicable, $"{vendor} hardware connected — left alone");
+
+                        var (state, detail) = EvaluateService(service);
+                        return state == CheckState.Compliant
+                            ? (CheckState.Compliant, detail)
+                            : (CheckState.NeedsChange, $"No {vendor} device attached · {detail}");
+                    },
+                    Remediate = () =>
+                    {
+                        if (!VendorHardwarePresent(vendorId))
+                            DisableService(service);
+                    },
+                }
+            );
+        }
+
+        foreach (var u in UpdaterServices)
+        {
+            var service = u.Service;
+            rules.Add(
+                new Rule
+                {
+                    Category = "Updaters",
+                    Title = u.Title,
+                    Evaluate = () => EvaluateUpdater(service),
+                    Remediate = () => DemoteService(service),
+                }
+            );
+        }
+
+        rules.Add(DwordRule("Search", "Bing web results off in Start menu", RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Search", "BingSearchEnabled", 0));
+        rules.Add(DwordRule("Search", "Web search disabled by policy", RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Windows Search", "DisableWebSearch", 1));
+        rules.Add(DwordRule("Search", "Connected web search off", RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Windows Search", "ConnectedSearchUseWeb", 0));
+
+        rules.Add(DwordRule("Cross-device", "Resume across devices off", RegistryHive.CurrentUser, CrossDeviceResume, "IsResumeAllowed", 0));
+        rules.Add(DwordRule("Cross-device", "OneDrive resume off", RegistryHive.CurrentUser, CrossDeviceResume, "IsOneDriveResumeAllowed", 0));
 
         rules.Add(DwordRule("Game DVR", "Game DVR disabled by policy", RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\GameDVR", "AllowGameDVR", 0));
         rules.Add(DwordRule("Game DVR", "Game DVR capture off", RegistryHive.CurrentUser, @"System\GameConfigStore", "GameDVR_Enabled", 0));
@@ -244,6 +326,65 @@ public sealed class GamingOptimizer
             _ => "Enabled",
         };
         return (CheckState.NeedsChange, $"{mode} — {service}");
+    }
+
+    /// <summary>
+    /// An updater that boots with Windows is a finding; on-demand or disabled is fine either way.
+    /// </summary>
+    private static (CheckState State, string Detail) EvaluateUpdater(string service)
+    {
+        using var key = Registry.LocalMachine.OpenSubKey($@"{ServicesRoot}\{service}", false);
+        if (key is null)
+            return (CheckState.NotApplicable, $"Not installed — {service}");
+
+        return (key.GetValue("Start") as int?) switch
+        {
+            3 => (CheckState.Compliant, $"On demand — {service}"),
+            4 => (CheckState.Compliant, $"Disabled — {service}"),
+            _ => (CheckState.NeedsChange, $"Starts with Windows — {service}"),
+        };
+    }
+
+    /// <summary>Drops a service to on-demand instead of disabling it outright.</summary>
+    private static void DemoteService(string service)
+    {
+        using (var key = Registry.LocalMachine.OpenSubKey($@"{ServicesRoot}\{service}", true))
+        {
+            key?.SetValue("Start", 3, RegistryValueKind.DWord);
+        }
+
+        RunSc($"stop {service}");
+    }
+
+    private bool VendorHardwarePresent(string vendorId)
+    {
+        _presentVendorIds ??= LoadPresentVendorIds();
+        return _presentVendorIds.Contains(vendorId);
+    }
+
+    /// <summary>
+    /// Vendor IDs of attached devices. Present-only matters: the Enum registry branch lists every
+    /// device ever plugged into this PC, which would report long-gone hardware as still connected.
+    /// </summary>
+    private static HashSet<string> LoadPresentVendorIds()
+    {
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var output = RunPowerShell(
+            "Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | ForEach-Object { $_.InstanceId }",
+            30000
+        );
+
+        foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            // Instance IDs look like USB\VID_046D&PID_C548\6&1f2a3b4c&0&2 — take the vendor token.
+            var index = line.IndexOf("VID_", StringComparison.OrdinalIgnoreCase);
+            if (index < 0 || line.Length - index < 8)
+                continue;
+
+            ids.Add(line.Substring(index, 8));
+        }
+
+        return ids;
     }
 
     private static void DisableService(string service)

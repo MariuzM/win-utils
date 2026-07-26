@@ -55,7 +55,7 @@
                                         <ToolTip Placement="Mouse">
                                             <TextBlock
                                                 Style="{StaticResource InfoTipText}"
-                                                Text="Turns off a fixed, vetted set of background features a gaming-only machine doesn't need — telemetry/printing/bloat services, SysMain, Game DVR background recording and Windows Widgets (which keeps msedgewebview2 running). Every change is reversible in Windows and none of it touches your games. Some services only fully stop after a reboot. The process list below is shown for context only." />
+                                                Text="Turns off a fixed, vetted set of background features a gaming-only machine doesn't need — telemetry/printing/bloat services, SysMain, Game DVR background recording, and Windows Widgets and Start-menu web results (both of which keep msedgewebview2 resident). It also finds peripheral-suite services still running for hardware that is no longer plugged in — a Razer or Corsair service left behind by a mouse you replaced — and only flags them when no device from that vendor is currently attached, so live peripherals are never touched. Vendor auto-updaters are dropped to on-demand rather than disabled, so the companion app keeps working. Every change is reversible in Windows and none of it touches your games. Some services only fully stop after a reboot. The process list below is shown for context only." />
                                         </ToolTip>
                                     </ui:SymbolIcon.ToolTip>
                                 </ui:SymbolIcon>
