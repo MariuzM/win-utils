@@ -8,21 +8,10 @@
     ".NETCoreApp,Version=v9.0": {},
     ".NETCoreApp,Version=v9.0/win-arm64": {
       "WinBorder/1.0.0": {
-        "dependencies": {
-          "Microsoft.DotNet.ILCompiler": "9.0.18",
-          "Microsoft.NET.ILLink.Tasks": "9.0.18"
-        },
         "runtime": {
           "WinBorder.dll": {}
         }
-      },
-      "Microsoft.DotNet.ILCompiler/9.0.18": {
-        "dependencies": {
-          "runtime.win-arm64.Microsoft.DotNet.ILCompiler": "9.0.18"
-        }
-      },
-      "Microsoft.NET.ILLink.Tasks/9.0.18": {},
-      "runtime.win-arm64.Microsoft.DotNet.ILCompiler/9.0.18": {}
+      }
     }
   },
   "libraries": {
@@ -30,27 +19,6 @@
       "type": "project",
       "serviceable": false,
       "sha512": ""
-    },
-    "Microsoft.DotNet.ILCompiler/9.0.18": {
-      "type": "package",
-      "serviceable": true,
-      "sha512": "sha512-u0avs3+Tz8J+ujvSEC7dkCx/oVcgcNZ1URJI+YLlzHpW09q5/qrOUWupWJmZmOnkyRfCoDL978LeZO3ukmYj6A==",
-      "path": "microsoft.dotnet.ilcompiler/9.0.18",
-      "hashPath": "microsoft.dotnet.ilcompiler.9.0.18.nupkg.sha512"
-    },
-    "Microsoft.NET.ILLink.Tasks/9.0.18": {
-      "type": "package",
-      "serviceable": true,
-      "sha512": "sha512-ztGVXB28bi8SeplFmAx+4MkqP1ieA4UNzj/M3qyyz5tLa37Ln8x8LuaXdxzzoOdaucjQBKXSdCMFSbpQaNGIEg==",
-      "path": "microsoft.net.illink.tasks/9.0.18",
-      "hashPath": "microsoft.net.illink.tasks.9.0.18.nupkg.sha512"
-    },
-    "runtime.win-arm64.Microsoft.DotNet.ILCompiler/9.0.18": {
-      "type": "package",
-      "serviceable": true,
-      "sha512": "sha512-rYDRuhbLv4EW/7RH43OoXZ3yW9T8uh3/1T2rJjqCF+xUFtKujrVLWgqiK3IlUAVVjTlJ3vD6snqfenUESnK2yA==",
-      "path": "runtime.win-arm64.microsoft.dotnet.ilcompiler/9.0.18",
-      "hashPath": "runtime.win-arm64.microsoft.dotnet.ilcompiler.9.0.18.nupkg.sha512"
     }
   }
 }
