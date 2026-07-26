@@ -212,6 +212,81 @@
                 </Grid>
             </Border>
 
+            <StackPanel Margin="0,18,0,12">
+                <TextBlock Style="{StaticResource TitleText}" FontSize="20" Text="Icons" />
+                <TextBlock
+                    Margin="0,4,0,0"
+                    Style="{StaticResource CaptionText}"
+                    FontSize="13"
+                    Text="Repair how the shell draws file icons and thumbnails." />
+            </StackPanel>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="Image24" />
+                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolTitle}" Text="File thumbnails" />
+                            <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                <ui:SymbolIcon.ToolTip>
+                                    <ToolTip Placement="Mouse">
+                                        <TextBlock
+                                            Style="{StaticResource InfoTipText}"
+                                            Text="When off, Explorer shows the file type's icon instead of a preview — this is what the &quot;Adjust for best performance&quot; preset sets. Pictures then rely on the icon registered for their type, so a broken registration shows as a blank tile. Turning it on makes images preview themselves again." />
+                                    </ToolTip>
+                                </ui:SymbolIcon.ToolTip>
+                            </ui:SymbolIcon>
+                        </StackPanel>
+                        <TextBlock x:Name="ThumbnailsStatusText" Style="{StaticResource ToolStatus}" Text="Checking" />
+                    </StackPanel>
+                    <ui:ToggleSwitch
+                        x:Name="ThumbnailsToggle"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Click="OnThumbnailsToggle" />
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="Icons24" />
+                    <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource ToolTitle}" Text="Icon cache" />
+                            <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                <ui:SymbolIcon.ToolTip>
+                                    <ToolTip Placement="Mouse">
+                                        <TextBlock
+                                            Style="{StaticResource InfoTipText}"
+                                            Text="Deletes the icon and thumbnail caches Explorer keeps in %LOCALAPPDATA%. Use this when a file shows a blank, stale or wrong icon — a picture with no preview usually means the thumbnail cache went bad. Rebuilding restarts Explorer, so open folder windows will close." />
+                                    </ToolTip>
+                                </ui:SymbolIcon.ToolTip>
+                            </ui:SymbolIcon>
+                        </StackPanel>
+                        <TextBlock x:Name="IconCacheStatusText" Style="{StaticResource ToolStatus}" Text="Checking" />
+                    </StackPanel>
+                    <ui:Button
+                        x:Name="IconCacheRebuildButton"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Appearance="Primary"
+                        Icon="{ui:SymbolIcon ArrowSync24}"
+                        Content="Rebuild"
+                        IsEnabled="False"
+                        Click="OnIconCacheRebuildClick" />
+                </Grid>
+            </Border>
+
         </StackPanel>
     </ScrollViewer>
 </UserControl>

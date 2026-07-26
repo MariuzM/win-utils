@@ -18,6 +18,8 @@ public partial class PersonalizationPage : UserControl
         RefreshWindowBorders();
         RefreshWindowShadows();
         RefreshAnimations();
+        RefreshThumbnails();
+        RefreshIconCache();
         _ = ScanStartMenuAsync();
     }
 
@@ -235,6 +237,83 @@ public partial class PersonalizationPage : UserControl
         {
             AnimationsToggle.IsEnabled = false;
             AnimationsStatusText.Text = $"Failed — {e.Message}";
+        }
+    }
+
+    private async void OnThumbnailsToggle(object sender, System.Windows.RoutedEventArgs _)
+    {
+        bool enabled = ThumbnailsToggle.IsChecked == true;
+        ThumbnailsToggle.IsEnabled = false;
+
+        try
+        {
+            await Task.Run(() => ThumbnailManager.SetEnabled(enabled));
+        }
+        catch (Exception e)
+        {
+            ThumbnailsStatusText.Text = $"Failed — {e.Message}";
+        }
+
+        RefreshThumbnails();
+    }
+
+    private void RefreshThumbnails()
+    {
+        try
+        {
+            bool enabled = ThumbnailManager.IsEnabled();
+            ThumbnailsToggle.IsChecked = enabled;
+            ThumbnailsToggle.IsEnabled = true;
+            ThumbnailsStatusText.Text = enabled
+                ? "On — pictures and documents preview their contents"
+                : "Off — Explorer draws the file type icon instead of a preview";
+        }
+        catch (Exception e)
+        {
+            ThumbnailsToggle.IsEnabled = false;
+            ThumbnailsStatusText.Text = $"Failed — {e.Message}";
+        }
+    }
+
+    private async void OnIconCacheRebuildClick(object sender, System.Windows.RoutedEventArgs _)
+    {
+        IconCacheRebuildButton.IsEnabled = false;
+        IconCacheStatusText.Text = "Rebuilding — Explorer will restart";
+
+        IconCacheResult result;
+
+        try
+        {
+            result = await Task.Run(() => IconCacheService.Rebuild());
+        }
+        catch (Exception e)
+        {
+            IconCacheStatusText.Text = $"Failed — {e.Message}";
+            IconCacheRebuildButton.IsEnabled = true;
+            return;
+        }
+
+        IconCacheStatusText.Text = result.Skipped > 0
+            ? $"Cleared {result.Deleted} of {result.Deleted + result.Skipped} files ({result.Size}) — {result.Skipped} still locked"
+            : $"Cleared {result.Deleted} {(result.Deleted == 1 ? "file" : "files")} ({result.Size}) — Explorer restarted";
+
+        IconCacheRebuildButton.IsEnabled = true;
+    }
+
+    private void RefreshIconCache()
+    {
+        try
+        {
+            IconCacheState s = IconCacheService.Scan();
+            IconCacheRebuildButton.IsEnabled = true;
+            IconCacheStatusText.Text = s.Files == 0
+                ? "No cache files yet — Explorer rebuilds them as icons are drawn"
+                : $"{s.Files} cache {(s.Files == 1 ? "file" : "files")} · {s.Size} — rebuilding restarts Explorer";
+        }
+        catch (Exception e)
+        {
+            IconCacheRebuildButton.IsEnabled = false;
+            IconCacheStatusText.Text = $"Failed — {e.Message}";
         }
     }
 }
