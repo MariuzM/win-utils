@@ -16,11 +16,14 @@ public partial class DebloatPage : UserControl
     private readonly OneDriveRemover _oneDrive = new();
     private readonly CopilotRemover _copilot = new();
     private readonly BrowserManager _browsers = new();
+    private readonly NvidiaOptimizer _nvidia = new();
     private bool _busy;
     private bool _edgeInstalled;
+    private bool _nvidiaInstalled;
     private int? _oneDrivePending;
     private int? _copilotPending;
     private int? _edgePending;
+    private int? _nvidiaPending;
 
     public DebloatPage()
     {
@@ -29,6 +32,10 @@ public partial class DebloatPage : UserControl
         EdgeStatusText.Text = _edgeInstalled
             ? _browsers.EdgeVersion() is { } v ? $"Installed — v{v}" : "Installed"
             : "Not installed — scan to check for leftovers";
+        _nvidiaInstalled = NvidiaOptimizer.IsInstalled();
+        NvidiaStatusText.Text = _nvidiaInstalled
+            ? "Not scanned"
+            : "No NVIDIA software found on this PC";
         RefreshDeviceApps();
         RefreshControls();
     }
@@ -53,6 +60,7 @@ public partial class DebloatPage : UserControl
                 ? $"{installed} · {ToolRow.Plural(_edgePending.Value, "leftover item")} found"
                 : installed;
         }
+        await ScanNvidiaAsync();
         RefreshDeviceApps();
         SetBusy(false);
     }
@@ -115,6 +123,60 @@ public partial class DebloatPage : UserControl
         SetBusy(false);
     }
 
+    private async void OnNvidiaDisableClick(object sender, RoutedEventArgs e)
+    {
+        var extra = NvidiaDisplayCheck.IsChecked == true
+            ? "\n\nThe display driver container is included, so the NVIDIA Control Panel and DSR/image "
+                + "sharpening will stop working too. Your monitors and games are not affected."
+            : "";
+
+        var confirmed = Confirm(
+            "Disable NVIDIA background apps",
+            "Stop the NVIDIA App overlay, its container services and the FrameView telemetry SDK from running?\n\n"
+                + "The graphics driver keeps working — games, displays and audio are untouched. "
+                + "You lose the Alt+Z overlay, ShadowPlay recording and in-app driver updates until you restore."
+                + extra
+                + "\n\nUse Restore to put everything back.");
+        if (!confirmed)
+            return;
+
+        SetBusy(true);
+        await Task.Run(() => _nvidia.Apply());
+        await ScanNvidiaAsync("Disabled — nothing left running");
+        SetBusy(false);
+    }
+
+    private async void OnNvidiaRestoreClick(object sender, RoutedEventArgs e)
+    {
+        SetBusy(true);
+        await Task.Run(() => _nvidia.Restore());
+        await ScanNvidiaAsync();
+        SetBusy(false);
+    }
+
+    private async void OnNvidiaDisplayCheckChanged(object sender, RoutedEventArgs e)
+    {
+        _nvidia.IncludeDisplayContainer = NvidiaDisplayCheck.IsChecked == true;
+        if (_nvidiaPending is null)
+            return;
+
+        SetBusy(true);
+        await ScanNvidiaAsync();
+        SetBusy(false);
+    }
+
+    private async Task ScanNvidiaAsync(string cleanText = "Nothing to disable — already stripped back")
+    {
+        if (!_nvidiaInstalled)
+            return;
+
+        NvidiaProcessList.ItemsSource = await Task.Run(() => NvidiaOptimizer.ScanProcesses());
+        NvidiaProcessResults.Visibility = NvidiaProcessList.HasItems ? Visibility.Visible : Visibility.Collapsed;
+        _nvidiaPending = await ToolRow.ScanAsync(
+            () => _nvidia.Scan(), NvidiaStatusText, NvidiaList, NvidiaResults, cleanText, "disable");
+        RefreshControls();
+    }
+
     private void RefreshDeviceApps()
     {
         var enabled = DeviceMetadataService.IsAutoDownloadEnabled();
@@ -154,6 +216,9 @@ public partial class DebloatPage : UserControl
         OneDriveRemoveButton.IsEnabled = !_busy && _oneDrivePending is null or > 0;
         CopilotRemoveButton.IsEnabled = !_busy && _copilotPending is null or > 0;
         EdgeRemoveButton.IsEnabled = !_busy && (_edgeInstalled || _edgePending is null or > 0);
+        NvidiaDisableButton.IsEnabled = !_busy && _nvidiaInstalled && _nvidiaPending is null or > 0;
+        NvidiaRestoreButton.IsEnabled = !_busy && _nvidiaInstalled && NvidiaOptimizer.HasBackup();
+        NvidiaDisplayCheck.IsEnabled = !_busy && _nvidiaInstalled;
         DeviceAppsToggle.IsEnabled = !_busy;
     }
 }

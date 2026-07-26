@@ -156,6 +156,77 @@
             </Border>
 
             <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon Grid.Column="0" Style="{StaticResource ToolIcon}" Symbol="DeveloperBoard24" />
+                        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource ToolTitle}" Text="NVIDIA background apps" />
+                                <ui:SymbolIcon Style="{StaticResource InfoTip}" Symbol="Info24">
+                                    <ui:SymbolIcon.ToolTip>
+                                        <ToolTip Placement="Mouse">
+                                            <TextBlock
+                                                Style="{StaticResource InfoTipText}"
+                                                Text="The NVIDIA App keeps a full embedded Chromium browser resident for the Alt+Z overlay, several NvContainer plugin hosts, and the FrameView telemetry SDK — together usually most of a gigabyte, none of which is used to render anything. This disables those services, turns off NVIDIA's scheduled tasks, and stops the processes that are already running. The graphics driver, HD audio driver and virtual audio device are never touched, so games, displays and sound keep working. Losing the app means the overlay, ShadowPlay recording and in-app driver updates stop working until you restore — download drivers from nvidia.com meanwhile. Restore puts every service and task back exactly as it was found." />
+                                        </ToolTip>
+                                    </ui:SymbolIcon.ToolTip>
+                                </ui:SymbolIcon>
+                            </StackPanel>
+                            <TextBlock x:Name="NvidiaStatusText" Style="{StaticResource ToolStatus}" Text="Not scanned" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:Button
+                                x:Name="NvidiaRestoreButton"
+                                Margin="0,0,8,0"
+                                Icon="{ui:SymbolIcon ArrowReset24}"
+                                Content="Restore"
+                                Click="OnNvidiaRestoreClick" />
+                            <ui:Button
+                                x:Name="NvidiaDisableButton"
+                                Appearance="Primary"
+                                Icon="{ui:SymbolIcon PlugDisconnected24}"
+                                Content="Disable"
+                                Click="OnNvidiaDisableClick" />
+                        </StackPanel>
+                    </Grid>
+                    <CheckBox
+                        x:Name="NvidiaDisplayCheck"
+                        Margin="52,12,0,0"
+                        Click="OnNvidiaDisplayCheckChanged"
+                        Content="Also disable the display driver container (NVIDIA Control Panel stops working)" />
+                    <Border x:Name="NvidiaResults" Style="{StaticResource ToolResults}">
+                        <ItemsControl x:Name="NvidiaList" ItemTemplate="{StaticResource FindingRow}" />
+                    </Border>
+                    <Border x:Name="NvidiaProcessResults" Style="{StaticResource ToolResults}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CaptionText}" FontSize="12" Margin="0,0,0,6" Text="Running NVIDIA processes" />
+                            <ItemsControl x:Name="NvidiaProcessList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Style="{StaticResource BodyText}" FontSize="13" VerticalAlignment="Center" Text="{Binding Name}" />
+                                            <TextBlock Grid.Column="1" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Margin="0,0,12,0" Text="{Binding Instances}" />
+                                            <TextBlock Grid.Column="2" Style="{StaticResource CaptionText}" MinWidth="72" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding Memory}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,0,10" Padding="18,14">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
